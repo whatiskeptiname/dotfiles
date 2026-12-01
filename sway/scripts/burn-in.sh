@@ -104,8 +104,13 @@ INFO_GROUP=()
 for m in "${INFO_SHUFFLED[@]}"; do INFO_GROUP+=("\"$m\""); done
 INFO_GROUP+=('"sway/workspaces"')
 
-SLIDERS=("custom/mic" pulseaudio backlight)
-SLIDERS_SHUFFLED=($(printf '%s\n' "${SLIDERS[@]}" | shuf))
+# Shuffled as units: volume and mic stay side by side and move together
+# among the others, volume always on the left. The control group is
+# reversed when it goes on the left (FLIPPED), so the pair is listed
+# mic-first then, to come out volume-first.
+if [[ $FLIPPED -eq 0 ]]; then AUDIO_PAIR="pulseaudio custom/mic"; else AUDIO_PAIR="custom/mic pulseaudio"; fi
+SLIDER_UNITS=("$AUDIO_PAIR" backlight)
+SLIDERS_SHUFFLED=($(printf '%s\n' "${SLIDER_UNITS[@]}" | shuf))   # word-split: flattens the units
 # Media leads the group (index 0 = closest to clock) — it should always be
 # the control-side module nearest the clock, whichever side it lands on.
 CONTROL_GROUP=('"custom/mpris-prev", "custom/mpris-now", "custom/mpris-next", "custom/cava"')

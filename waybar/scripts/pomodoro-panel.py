@@ -32,6 +32,8 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as LayerShell  # noqa: E402
 
+from bar_css import hold_lifted  # noqa: E402  (next to this script)
+
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE / "pomodoro.sh"
 COLORS = HERE.parent / "colors" / "colors.dark.css"
@@ -148,7 +150,9 @@ class Panel(Gtk.ApplicationWindow):
         LayerShell.init_for_window(self)
         LayerShell.set_namespace(self, "pomodoro-panel")
         LayerShell.set_layer(self, LayerShell.Layer.OVERLAY)
-        LayerShell.set_keyboard_mode(self, LayerShell.KeyboardMode.ON_DEMAND)
+        # Exclusive, so Escape and typing in the fields work: sway takes an
+        # on-demand surface's focus straight back.
+        LayerShell.set_keyboard_mode(self, LayerShell.KeyboardMode.EXCLUSIVE)
         # Cover the whole output, bar included (-1 ignores its exclusive
         # zone), so every click outside the panel reaches us. The panel sits
         # centered just past the bar, whichever edge burn-in.sh put it on.
@@ -225,10 +229,18 @@ class Panel(Gtk.ApplicationWindow):
         clicks.connect("pressed", self.on_press)
         self.add_controller(clicks)
         # The pointer leaving the window means it went to another monitor.
+        # The pointer leaving means it went to another monitor, but only once
+        # it has been in: GTK also reports a leave when the layer appears
+        # while the pointer is elsewhere, which would close it at once.
         motion = Gtk.EventControllerMotion()
-        motion.connect("leave", lambda *_: self.close())
+        self.entered = False
+        motion.connect("enter", lambda *_: setattr(self, "entered", True))
+        motion.connect("leave", lambda *_: self.entered and self.close())
         self.add_controller(motion)
         self.connect("close-request", self.on_close)
+        # Keep the clock lifted while this is open (see bar_css.py).
+        self.connect("map", lambda *_: hold_lifted("custom-pomodoro", "pomodoro-panel"))
+        self.connect("unmap", lambda *_: hold_lifted(None, "pomodoro-panel"))
 
         info = self.refresh()
         self.loading = True
@@ -309,10 +321,17 @@ def main():
     PIDFILE.write_text(str(os.getpid()))
     app = Gtk.Application(application_id=None)
     app.connect("activate", lambda a: Panel(a).present())
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: app.quit() or False)
+    try:
+        gi.require_version("GLibUnix", "2.0")
+        from gi.repository import GLibUnix
+        add_signal = GLibUnix.signal_add
+    except (ImportError, ValueError):
+        add_signal = GLib.unix_signal_add
+    add_signal(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: app.quit() or False)
     try:
         return app.run([])
     finally:
+        hold_lifted(None, "pomodoro-panel")
         try:
             if PIDFILE.read_text() == str(os.getpid()):
                 PIDFILE.unlink()

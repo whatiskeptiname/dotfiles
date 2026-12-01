@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
-"""Pick the sound output or the mic: a small menu shown by clicking the
-volume cell (audio-menu.sh out) or the mic cell (audio-menu.sh in).
+"""Small menus for the bar's audio and brightness cells, opened by clicking:
+  volume cell      (bar-menu.sh out)    pick the sound output
+  mic cell         (bar-menu.sh in)     pick the mic
+  brightness cell  (bar-menu.sh light)  a brightness slider
 
-Lists every output (or mic), each port as its own entry where a device has
-several (laptop speakers / headphone jack), with the active one marked.
-Picking one makes it the default; WirePlumber moves whatever is playing or
-recording over to it. Icons follow the bar's: the volume cell's format-icons
-in the waybar config, and the kinds in mic.sh.
+The device lists show every output (or mic), each port as its own entry
+where a device has several (laptop speakers / headphone jack), with the
+active one marked. Picking one makes it the default; WirePlumber moves
+whatever is playing or recording over to it. Icons follow the bar's: the
+volume cell's format-icons in the waybar config, and the kinds in mic.sh.
+The slider sets the screen brightness with brightnessctl as you drag,
+scroll or use the arrow keys; it never goes below 1% (0% blanks the OLED).
 
 It stays running, hidden, so a click shows it at once: starting Python and
 GTK takes ~0.3 s, too slow for a menu. SIGUSR1 toggles the output menu,
-SIGUSR2 the mic menu (audio-menu.sh sends them, and starts this if it isn't
-running). It's drawn with GTK's cairo renderer, which maps in ~2 ms and keeps
-it off the GPUs.
+SIGUSR2 the mic menu, SIGWINCH the brightness slider (bar-menu.sh sends
+them, and starts this if it isn't running). It's drawn with GTK's cairo
+renderer, which maps in ~2 ms and keeps it off the GPUs.
 
 Like pomodoro-panel.py it's a transparent layer over the whole output, so a
 click anywhere outside the menu (or Escape) hides it at once. It opens on
 the focused output (sway's focus follows the mouse, so that's the one you
-clicked), near the end of the bar that holds the audio icons.
+clicked), near the end of the bar that holds these icons.
 """
 
 import fcntl
@@ -31,11 +35,13 @@ import time
 from ctypes import CDLL
 from pathlib import Path
 
+# Which signal opens which menu (bar-menu.sh sends them).
+SIGNALS = {"out": signal.SIGUSR1, "in": signal.SIGUSR2, "light": signal.SIGWINCH}
 # A click that arrives while this is still starting (SIGUSR1/2's default is
 # to kill) is remembered and shown once the window exists.
 PENDING = []
-signal.signal(signal.SIGUSR1, lambda *_: PENDING.append("out"))
-signal.signal(signal.SIGUSR2, lambda *_: PENDING.append("in"))
+for _menu, _sig in SIGNALS.items():
+    signal.signal(_sig, lambda *_, m=_menu: PENDING.append(m))
 
 # gtk4-layer-shell has to be loaded before libwayland-client, i.e. before Gtk.
 CDLL("libgtk4-layer-shell.so.0")
@@ -48,14 +54,18 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as LayerShell  # noqa: E402
 
+from bar_css import hold_lifted  # noqa: E402  (next to this script)
+
 HERE = Path(__file__).resolve().parent
 COLORS = HERE.parent / "colors" / "colors.dark.css"
 MIC_SCRIPT = HERE / "mic.sh"
 RUNTIME_CONFIG = Path("/tmp/waybar-runtime.jsonc")  # written by burn-in.sh
 RUNTIME_CSS = Path("/tmp/waybar-runtime.css")
+# The bar cell each menu belongs to (its CSS id).
+CELLS = {"out": "pulseaudio", "in": "custom-mic", "light": "backlight"}
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
-PIDFILE = RUNTIME / "waybar-audio-panel.pid"
-LOCKFILE = RUNTIME / "waybar-audio-panel.lock"
+PIDFILE = RUNTIME / "waybar-bar-menu.pid"
+LOCKFILE = RUNTIME / "waybar-bar-menu.lock"
 WIDTH = 320
 SIDE_MARGIN = 120  # from the bar's end: about where the audio icons sit
 
@@ -149,7 +159,8 @@ def mic_kind(kinds, src, port):
 
 
 def entries(direction):
-    """[(label, icon, device, port or None, active)] for outputs or mics."""
+    """([(label, icon, device, port or None, active)], muted) for outputs or
+    mics; muted is the default device's mute state."""
     kind = "sinks" if direction == "out" else "sources"
     # Both pactl calls at once: each spends ~7 ms connecting.
     listing = subprocess.Popen(["pactl", "-f", "json", "list", kind],
@@ -162,6 +173,7 @@ def entries(direction):
     icons = bar_config().get("pulseaudio", {}).get("format-icons", {})
     kinds = mic_kinds()
     result = []
+    muted = any(dev.get("mute") for dev in devices if dev["name"] == default)
     for dev in devices:
         props = dev.get("properties", {})
         if dev["name"].endswith(".monitor") or props.get("device.class") == "monitor":
@@ -187,7 +199,17 @@ def entries(direction):
                 icon = f'{MIC}<span font_size="60%" rise="-4pt">{badge}</span>'
             active = dev["name"] == default and (len(choices) == 1 or port == dev.get("active_port"))
             result.append((label, icon, dev["name"], port if len(choices) > 1 else None, active))
-    return result
+    return result, muted
+
+
+def brightness():
+    """The screen's brightness in percent (brightnessctl -m: dev,class,raw,pct%,max)."""
+    out = subprocess.run(["brightnessctl", "-m", "-c", "backlight"],
+                         capture_output=True, text=True).stdout.split(",")
+    try:
+        return int(out[3].rstrip("%\n"))
+    except (IndexError, ValueError):
+        return 50
 
 
 def select(direction, device, port):
@@ -237,6 +259,15 @@ button {
 button:hover { background: rgba(255, 255, 255, 0.08); }
 button.active { background: rgba(255, 255, 255, 0.06); color: {accent}; }
 .icon { font-size: 18px; min-width: 30px; }
+switch { background: rgba(255, 255, 255, 0.12); border: none; }
+switch:checked { background: {accent}; }
+switch slider { background: {fg}; }
+scale { min-width: 200px; }
+scale trough { min-height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); }
+scale highlight { border-radius: 3px; background: {accent}; }
+scale slider { min-width: 16px; min-height: 16px; margin: -6px; border-radius: 8px;
+               background: {fg}; box-shadow: none; border: none; }
+.value { font-size: 12px; min-width: 40px; }
 .name { font-size: 12px; }
 .check { color: {accent}; }
 .footer { font-size: 11px; color: {inactive}; }
@@ -250,7 +281,7 @@ class Panel(Gtk.ApplicationWindow):
         self.direction = "out"
 
         LayerShell.init_for_window(self)
-        LayerShell.set_namespace(self, "audio-panel")
+        LayerShell.set_namespace(self, "bar-menu")
         LayerShell.set_layer(self, LayerShell.Layer.OVERLAY)
         # Exclusive, so Escape works: sway takes an on-demand surface's focus
         # straight back. Only while shown; hidden, the surface is unmapped.
@@ -276,7 +307,13 @@ class Panel(Gtk.ApplicationWindow):
         clicks.connect("pressed", self.on_press)
         self.add_controller(clicks)
         motion = Gtk.EventControllerMotion()
-        motion.connect("leave", lambda *_: self.set_visible(False))  # pointer went to another monitor
+        # The pointer leaving means it went to another monitor, but only once
+        # it has been in: GTK also reports a leave when the layer appears
+        # while the pointer is elsewhere, which would close it at once.
+        self.entered = False
+        motion.connect("enter", lambda *_: setattr(self, "entered", True))
+        motion.connect("leave", lambda *_: self.entered and self.set_visible(False))
+        self.connect("unmap", lambda *_: hold_lifted(None, "bar-menu"))
         self.add_controller(motion)
 
     def toggle(self, direction):
@@ -307,9 +344,59 @@ class Panel(Gtk.ApplicationWindow):
 
         while (child := box.get_first_child()) is not None:
             box.remove(child)
-        box.append(Gtk.Label(label="Sound output" if direction == "out" else "Microphone",
+        box.append(Gtk.Label(label={"out": "Sound output", "in": "Microphone",
+                                    "light": "Brightness"}[direction],
                              xalign=0, css_classes=["title"]))
-        items = entries(direction)
+        if direction == "light":
+            self.build_slider(box)
+        else:
+            self.build_devices(box, direction)
+
+        # Near the end of the bar that holds these icons. (Not under the
+        # pointer: sway doesn't report it until it moves, and moving the menu
+        # then would make it jump as you reach for it.)
+        right = "pulseaudio" in str(config.get("modules-right", ""))
+        box.set_halign(Gtk.Align.END if right else Gtk.Align.START)
+        box.set_margin_start(SIDE_MARGIN)
+        box.set_margin_end(SIDE_MARGIN)
+        hold_lifted(CELLS[direction], "bar-menu")
+        self.entered = False
+        self.present()
+        if direction == "light":
+            self.scale.grab_focus()  # arrow keys adjust it right away
+
+    def build_slider(self, box):
+        level = brightness()
+        row = Gtk.Box(spacing=10, margin_start=6, margin_end=6, margin_top=4, margin_bottom=6)
+        row.append(Gtk.Label(label="\U000f00df", css_classes=["icon"]))
+        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 100, 1)
+        self.scale.set_value(level)
+        self.scale.set_draw_value(False)
+        self.scale.set_hexpand(True)
+        self.value = Gtk.Label(label=f"{level}%", xalign=1, css_classes=["value"])
+        self.wanted = None
+        self.scale.connect("value-changed", self.on_slide)
+        row.append(self.scale)
+        row.append(self.value)
+        box.append(row)
+
+    def on_slide(self, scale):
+        level = int(round(scale.get_value()))
+        self.value.set_text(f"{level}%")
+        # Dragging fires this per pixel: apply the latest value at most
+        # every 30 ms, without waiting on brightnessctl.
+        if self.wanted is None:
+            GLib.timeout_add(30, self.apply_brightness)
+        self.wanted = level
+
+    def apply_brightness(self):
+        subprocess.Popen(["brightnessctl", "-q", "-c", "backlight", "set", f"{self.wanted}%"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.wanted = None
+        return False
+
+    def build_devices(self, box, direction):
+        items, muted = entries(direction)
         if not items:
             box.append(Gtk.Label(label="No devices", css_classes=["footer"]))
         for label, icon, device, port, active in items:
@@ -326,19 +413,36 @@ class Panel(Gtk.ApplicationWindow):
             button.connect("clicked", self.on_pick, device, port)
             box.append(button)
         box.append(Gtk.Separator())
+
+        # Mute switch for the active device; the menu stays open.
+        row = Gtk.Box(spacing=8, margin_start=8, margin_end=8, margin_top=2, margin_bottom=2)
+        self.mute_icon = Gtk.Label(css_classes=["icon"])
+        row.append(self.mute_icon)
+        row.append(Gtk.Label(label="Mute", xalign=0, hexpand=True, css_classes=["name"]))
+        self.mute = Gtk.Switch(active=muted, valign=Gtk.Align.CENTER)
+        self.mute.connect("notify::active", self.on_mute)
+        row.append(self.mute)
+        box.append(row)
+        self.show_mute_icon(muted)
+
         settings = Gtk.Button(child=Gtk.Label(label="\U000f0493  Sound settings", xalign=0,
                                               css_classes=["footer"]))
         settings.connect("clicked", self.on_settings)
         box.append(settings)
 
-        # Near the end of the bar that holds the audio icons. (Not under the
-        # pointer: sway doesn't report it until it moves, and moving the menu
-        # then would make it jump as you reach for it.)
-        right = "pulseaudio" in str(config.get("modules-right", ""))
-        box.set_halign(Gtk.Align.END if right else Gtk.Align.START)
-        box.set_margin_start(SIDE_MARGIN)
-        box.set_margin_end(SIDE_MARGIN)
-        self.present()
+    def show_mute_icon(self, muted):
+        if self.direction == "out":
+            self.mute_icon.set_text("\U000f075f" if muted else "\U000f057e")
+        else:
+            self.mute_icon.set_text("\U000f036d" if muted else "\U000f036c")
+
+    def on_mute(self, switch, _param):
+        kind = "sink" if self.direction == "out" else "source"
+        target = "@DEFAULT_SINK@" if kind == "sink" else "@DEFAULT_SOURCE@"
+        muted = switch.get_active()
+        subprocess.Popen(["pactl", f"set-{kind}-mute", target, "1" if muted else "0"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.show_mute_icon(muted)
 
     def on_pick(self, _button, device, port):
         select(self.direction, device, port)
@@ -366,7 +470,7 @@ def running_pid():
     """The pid of the running menu process, if any."""
     try:
         pid = int(PIDFILE.read_text())
-        if b"audio-panel" in Path(f"/proc/{pid}/cmdline").read_bytes():
+        if b"bar-menu" in Path(f"/proc/{pid}/cmdline").read_bytes():
             return pid
     except (OSError, ValueError):
         pass
@@ -376,12 +480,15 @@ def running_pid():
 def main():
     arg = sys.argv[1] if len(sys.argv) > 1 else "--daemon"
     if arg == "--list":  # debugging: print what the menus would show
+        print("light", brightness(), "%")
         for d in ("out", "in"):
-            for label, icon, device, port, active in entries(d):
+            items, muted = entries(d)
+            print(d, "muted" if muted else "not muted")
+            for label, icon, device, port, active in items:
                 print(d, "*" if active else " ", icon, label, "|", device, port or "")
         return 0
-    if arg not in ("out", "in", "--daemon"):
-        print("usage: audio-panel.py [out|in|--daemon|--list]", file=sys.stderr)
+    if arg not in (*SIGNALS, "--daemon"):
+        print("usage: bar-menu.py [out|in|light|--daemon|--list]", file=sys.stderr)
         return 1
     # One copy only. If another holds the lock it's running or starting:
     # wait for its pidfile (written once it can take signals), then signal it.
@@ -393,7 +500,7 @@ def main():
             for _ in range(100):
                 pid = running_pid()
                 if pid:
-                    os.kill(pid, signal.SIGUSR1 if arg == "out" else signal.SIGUSR2)
+                    os.kill(pid, SIGNALS[arg])
                     break
                 time.sleep(0.02)
         return 0
@@ -410,8 +517,8 @@ def main():
     def activate(app):
         app.hold()  # stay running while hidden
         panel = Panel(app)
-        add_signal(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, lambda: panel.toggle("out"))
-        add_signal(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, lambda: panel.toggle("in"))
+        for menu, sig in SIGNALS.items():
+            add_signal(GLib.PRIORITY_DEFAULT, sig, lambda m=menu: panel.toggle(m))
         PIDFILE.write_text(str(os.getpid()))  # now clicks can reach us
         wanted = PENDING[-1:] or ([arg] if arg != "--daemon" else [])
         if wanted:
@@ -422,6 +529,7 @@ def main():
     try:
         return app.run([])
     finally:
+        hold_lifted(None, "bar-menu")
         try:
             if PIDFILE.read_text() == str(os.getpid()):
                 PIDFILE.unlink()

@@ -2,7 +2,7 @@
 {
     "layer": "top",
     "position": "top",
-    "height": 30,
+    "height": 36,   // 30px cells + 6px headroom for the hover lift (style.css)
     "spacing": 4,
     // Restyle when the stylesheet changes, without restarting modules.
     // battery-pulse.sh relies on it to stop the low-battery pulse on click.
@@ -22,7 +22,7 @@
         "format": "{}",
         "hide-empty-text": true,
         "interval": 1,
-        "on-click": "playerctl previous",
+        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-prev playerctl previous",
         "tooltip": false
     },
 
@@ -31,7 +31,7 @@
         "format": "{}",
         "hide-empty-text": true,
         "restart-interval": 5,
-        "on-click": "playerctl play-pause",
+        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-now playerctl play-pause",
         "exec-on-event": false,
         "tooltip": false
     },
@@ -41,7 +41,7 @@
         "format": "{}",
         "hide-empty-text": true,
         "interval": 1,
-        "on-click": "playerctl next",
+        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-next playerctl next",
         "tooltip": false
     },
 
@@ -65,11 +65,11 @@
         "format": "{}",
         "interval": 1,
         "signal": 9,
-        "on-click": "~/.config/waybar/scripts/pomodoro.sh view",
-        "on-click-right": "~/.config/waybar/scripts/pomodoro-panel.py",
-        "on-click-middle": "~/.config/waybar/scripts/pomodoro.sh pause",
-        "on-scroll-up": "~/.config/waybar/scripts/pomodoro.sh adjust 1",
-        "on-scroll-down": "~/.config/waybar/scripts/pomodoro.sh adjust -1",
+        "on-click": "~/.config/waybar/scripts/click.sh custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh view",
+        "on-click-right": "~/.config/waybar/scripts/click.sh custom-pomodoro ~/.config/waybar/scripts/pomodoro-panel.py",
+        "on-click-middle": "~/.config/waybar/scripts/click.sh custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh pause",
+        "on-scroll-up": "~/.config/waybar/scripts/click.sh --scroll custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh adjust 1",
+        "on-scroll-down": "~/.config/waybar/scripts/click.sh --scroll custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh adjust -1",
         "tooltip": true
     },
 
@@ -85,7 +85,7 @@
 
     "custom/gpu": {
         "exec": "~/.config/waybar/scripts/gpu.sh",
-        "on-click": "~/.config/waybar/scripts/gpu.sh next",
+        "on-click": "~/.config/waybar/scripts/click.sh custom-gpu ~/.config/waybar/scripts/gpu.sh next",
         "signal": 8,
         "return-type": "json",
         "format": "{icon} {text}",
@@ -130,7 +130,7 @@
         "format-full": "{icon} {capacity}%",
         "format-unknown": "{icon} {capacity}%",
         "format-time": "{H}∶{M:02}",
-        "on-click": "~/.config/waybar/scripts/battery-pulse.sh off",
+        "on-click": "~/.config/waybar/scripts/click.sh battery ~/.config/waybar/scripts/battery-pulse.sh off",
         "tooltip-format":              "On battery · drawing {power:.1f} W · {capacity}%\n{time} left\nHealth {health}% · {cycles} cycles",
         "tooltip-format-charging":     "Charging at {power:.1f} W · {capacity}%\nFull in {time}\nHealth {health}% · {cycles} cycles",
         "tooltip-format-not-charging": "Plugged in · not charging · {capacity}%\nHealth {health}% · {cycles} cycles",
@@ -151,8 +151,10 @@
         "device": "amdgpu_bl2",
         "format": "{icon} {percent}%",
         "format-icons": ["󰃞", "󰃟", "󰃠"],
-        "on-scroll-up": "swayosd-client --brightness raise",
-        "on-scroll-down": "swayosd-client --brightness lower"
+        // Click: a brightness slider (scripts/bar-menu.sh).
+        "on-click": "~/.config/waybar/scripts/click.sh backlight ~/.config/waybar/scripts/bar-menu.sh light",
+        "on-scroll-up": "~/.config/waybar/scripts/click.sh --scroll backlight swayosd-client --brightness raise",
+        "on-scroll-down": "~/.config/waybar/scripts/click.sh --scroll backlight swayosd-client --brightness lower"
     },
 
     "pulseaudio": {
@@ -198,11 +200,11 @@
             "default-muted":    "󰝟"
         },
         "tooltip-format": "{desc} · {volume}%",
-        // Click: pick the output (scripts/audio-menu.sh). Right-click: mute.
-        "on-click": "~/.config/waybar/scripts/audio-menu.sh out",
-        "on-click-right": "swayosd-client --output-volume mute-toggle",
-        "on-scroll-up": "swayosd-client --output-volume raise",
-        "on-scroll-down": "swayosd-client --output-volume lower"
+        // Click: pick the output (scripts/bar-menu.sh). Right-click: mute.
+        "on-click": "~/.config/waybar/scripts/click.sh pulseaudio ~/.config/waybar/scripts/bar-menu.sh out",
+        "on-click-right": "~/.config/waybar/scripts/click.sh pulseaudio swayosd-client --output-volume mute-toggle",
+        "on-scroll-up": "~/.config/waybar/scripts/click.sh --scroll pulseaudio swayosd-client --output-volume raise",
+        "on-scroll-down": "~/.config/waybar/scripts/click.sh --scroll pulseaudio swayosd-client --output-volume lower"
     },
 
     // Mic: the icon shows the kind of mic in use (laptop, separate mic,
@@ -212,11 +214,11 @@
         "exec": "~/.config/waybar/scripts/mic.sh",
         "return-type": "json",
         "format": "{}",
-        // Click: pick the mic (scripts/audio-menu.sh). Right-click: mute.
-        "on-click": "~/.config/waybar/scripts/audio-menu.sh in",
-        "on-click-right": "swayosd-client --input-volume mute-toggle",
-        "on-scroll-up": "swayosd-client --input-volume raise",
-        "on-scroll-down": "swayosd-client --input-volume lower"
+        // Click: pick the mic (scripts/bar-menu.sh). Right-click: mute.
+        "on-click": "~/.config/waybar/scripts/click.sh custom-mic ~/.config/waybar/scripts/bar-menu.sh in",
+        "on-click-right": "~/.config/waybar/scripts/click.sh custom-mic swayosd-client --input-volume mute-toggle",
+        "on-scroll-up": "~/.config/waybar/scripts/click.sh --scroll custom-mic swayosd-client --input-volume raise",
+        "on-scroll-down": "~/.config/waybar/scripts/click.sh --scroll custom-mic swayosd-client --input-volume lower"
     },
 
     "custom/notification": {
@@ -236,8 +238,8 @@
         "return-type": "json",
         "exec-if": "which swaync-client",
         "exec": "swaync-client -swb",
-        "on-click": "swaync-client -t -sw",
-        "on-click-right": "~/.config/sway/scripts/notify-osd.sh dnd-toggle",
+        "on-click": "~/.config/waybar/scripts/click.sh custom-notification swaync-client -t -sw",
+        "on-click-right": "~/.config/waybar/scripts/click.sh custom-notification ~/.config/sway/scripts/notify-osd.sh dnd-toggle",
         "escape": true
     },
 

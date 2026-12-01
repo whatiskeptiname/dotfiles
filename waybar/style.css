@@ -33,9 +33,14 @@
 #custom-gpu,
 #custom-notification {
     padding: 1px 8px;
-    margin: 0 2px;
+    /* 6px of headroom above every cell (the bar is 6px taller than the
+       cells, see "height" in config.jsonc): room for the hover lift. */
+    margin: 6px 2px 0 2px;
     border-bottom: 2px solid transparent;
 }
+
+/* (The workspace buttons carry their own 6px of headroom, below, so they
+   can lift like the cells.) */
 
 #custom-cpu     { border-bottom-color: @green;  background: @vitals-bg; }
 #custom-gpu     { border-bottom-color: @green;  background: @vitals-bg; }
@@ -141,7 +146,7 @@
     font-size: 14px;
     border-radius: 100%;
     padding: 0 2px;
-    margin: 0 3px;
+    margin: 6px 3px 0 3px;
 }
 
 #workspaces button.focused {
@@ -163,8 +168,89 @@
     animation-iteration-count: infinite;
 }
 
+/* Hover and click feedback, done with margins (GTK's CSS has no
+   transforms). Only cells that do something (click or scroll) react, so a
+   lift means "you can use this"; memory, disk, CPU and the visualizer stay
+   still. A cell moves up by trading top margin for bottom margin,
+   within the 6px of headroom above it. Hover: it lifts 3px with an elastic
+   overshoot and lights up. Click: it jumps the full 6px, bounces and lands
+   back in the lifted spot, with a flash. Waybar's cells have no pressed
+   state, so scripts/click.sh (which runs their click actions) adds a rule
+   playing click-jump for a moment. */
+/* Each scroll step on a cell (volume, mic, brightness, pomodoro) pulses it
+   once in size: a 4px rim in the cell's own colour swells and fades, so the
+   cell seems to grow without moving its neighbours (a box-shadow takes no
+   space). Two identical copies so scripts/click.sh can restart it per step. */
+@keyframes scroll-pulse-a {
+    0%   { box-shadow: 0 0 0 0 mix(@vitals-bg, @fg, 0.16); }
+    40%  { box-shadow: 0 0 0 4px mix(@vitals-bg, @fg, 0.16); }
+    100% { box-shadow: 0 0 0 0 mix(@vitals-bg, @fg, 0.16); }
+}
+
+@keyframes scroll-pulse-b {
+    0%   { box-shadow: 0 0 0 0 mix(@vitals-bg, @fg, 0.16); }
+    40%  { box-shadow: 0 0 0 4px mix(@vitals-bg, @fg, 0.16); }
+    100% { box-shadow: 0 0 0 0 mix(@vitals-bg, @fg, 0.16); }
+}
+
+@keyframes click-jump {
+    0%   { margin-top: 3px; margin-bottom: 3px; background-color: mix(@vitals-bg, @fg, 0.40); }
+    30%  { margin-top: 0;   margin-bottom: 6px; }
+    60%  { margin-top: 5px; margin-bottom: 1px; }
+    80%  { margin-top: 2px; margin-bottom: 4px; }
+    100% { margin-top: 3px; margin-bottom: 3px; background-color: mix(@vitals-bg, @fg, 0.16); }
+}
+
+#battery,
+#custom-mpris-prev,
+#custom-mpris-now,
+#custom-mpris-next,
+#backlight,
+#pulseaudio,
+#custom-mic,
+#custom-pomodoro,
+#custom-gpu,
+#custom-notification {
+    transition: margin-top 70ms cubic-bezier(0.34, 1.56, 0.64, 1),
+                margin-bottom 70ms cubic-bezier(0.34, 1.56, 0.64, 1),
+                background-color 70ms ease-out, color 70ms ease-out;
+}
+
+#battery:hover,
+#custom-mpris-prev:hover,
+#custom-mpris-now:hover,
+#custom-mpris-next:hover,
+#backlight:hover,
+#pulseaudio:hover,
+#custom-mic:hover,
+#custom-pomodoro:hover,
+#custom-gpu:hover,
+#custom-notification:hover {
+    margin-top: 3px;
+    margin-bottom: 3px;
+    background-color: mix(@vitals-bg, @fg, 0.16);
+}
+
+/* Workspace numbers: the same lift on hover. They're real buttons, so a
+   press holds them at the top of the jump and releasing drops them back to
+   the lifted spot with the same elastic bounce. */
+#workspaces button {
+    transition: margin-top 70ms cubic-bezier(0.34, 1.56, 0.64, 1),
+                margin-bottom 70ms cubic-bezier(0.34, 1.56, 0.64, 1),
+                background-color 70ms ease-out, color 70ms ease-out;
+}
+
 #workspaces button:hover {
-    background: transparent;
+    margin-top: 3px;
+    margin-bottom: 3px;
+    background: alpha(@fg, 0.14);
+    color: @fg;
+}
+
+#workspaces button:active {
+    margin-top: 0;
+    margin-bottom: 6px;
+    background: alpha(@fg, 0.28);
 }
 
 /* Tooltips */

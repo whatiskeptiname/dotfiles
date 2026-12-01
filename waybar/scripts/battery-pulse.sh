@@ -37,9 +37,13 @@ case "$1" in
 esac
 
 # Only write when something changes: every write makes waybar restyle.
+# The lock is shared with click.sh, which also edits the live file.
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/waybar-css.lock"
+flock 9
 content=$(<"$css")
 [[ "$content" == *"$from"* ]] || exit 0
 printf '%s\n' "${content//"$from"/"$to"}" > "$css"   # literal replace; same inode
+flock -u 9
 
 # Reloading resets the battery cell's time toggle (and re-reads the
 # stylesheet just written). Clean: waybar restarts its own module scripts.

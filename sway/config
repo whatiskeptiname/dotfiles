@@ -248,9 +248,9 @@ exec playerctld daemon
 exec $HOME/.config/sway/scripts/charger-sound.sh  # sound on charger plug/unplug
 # Low-battery alerts (shown even in DND) and auto-sleep at 5%.
 exec $HOME/.config/sway/scripts/battery-alert.sh
-# The bar's output/mic menu (click the volume or mic icon), kept running so
-# it opens instantly.
-exec $HOME/.config/waybar/scripts/audio-panel.py --daemon
+# The bar's output/mic menus and brightness slider (click the volume, mic or
+# brightness icon), kept running so they open instantly.
+exec $HOME/.config/waybar/scripts/bar-menu.py --daemon
 exec nm-applet --indicator  # wifi (tray)
 exec blueman-applet   # bluetooth (tray)
 
