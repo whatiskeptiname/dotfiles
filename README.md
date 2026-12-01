@@ -328,6 +328,10 @@ connected or removed. Started once per session from `sway/config`.
   countdown** warning that updates on screen and sounds at the start and at 10 s
   left. Plugging in cancels it. Woken while still that low on battery, it counts
   down again. The screen locks before sleep as usual
+- At **3%** it shuts down instead, after the same countdown. Sleep can't hold a
+  nearly empty battery (the battery keeps waking the laptop below 10%), and
+  running to 0% resets the firmware's battery settings, including the 80%
+  charge cap
 - The bar's battery cell pulses red at 15% or less while on battery. Clicking it
   stops the pulse (it stays red) until the charger is next plugged in; that
   click doesn't show the remaining time. After that, clicks toggle it as usual
@@ -353,7 +357,9 @@ Visible whenever a player is **Playing** or **Paused** — only disappears when 
 
 ### Notifications
 - **swayosd** — pill-style OSD overlay for volume/brightness/mic
-- Volume, mic, and brightness are also directly scroll/click-controllable on their waybar icons, not just via the `XF86` media keys — scroll raises/lowers, clicking volume opens `pavucontrol` on the Output Devices tab, clicking mic toggles mute
+- Volume, mic, and brightness are also directly scroll/click-controllable on their waybar icons, not just via the `XF86` media keys — scroll raises/lowers, clicking the volume or mic icon opens a small menu to pick the output or mic (`waybar/scripts/audio-panel.py`; whatever is playing or recording moves to it, and "Sound settings" opens `pavucontrol`), right-clicking mutes. The menu stays running in the background (started from `sway/config`), so it opens instantly
+- The volume icon shows where sound is going: speakers (volume level), headphones, headset, HDMI/DisplayPort (monitor), portable speaker, car or phone, with a Bluetooth mark for Bluetooth devices and a crossed-out version when muted. Muted or at 0%, the cell is greyed out. Hovering shows the device name
+- The mic icon is always a mic, with a small badge at its lower right for the mic in use: laptop, headset, Bluetooth, webcam or USB mic. Muted, it's crossed out and greyed (`waybar/scripts/mic.sh`). Most mics only report themselves as "Mic", so ones it can't tell apart (like a USB DAC cable with an inline mic) are named in the script's `KIND` list
 - **swaync** — full notification daemon + panel (`Mod+n`)
 - **Focus mode / DND** — `Mod+Shift+n` or right-click the waybar bell icon toggles Do Not Disturb; the icon switches to a crossed-out bell while muted
 

@@ -1,0 +1,433 @@
+#!/usr/bin/env python3
+"""Pick the sound output or the mic: a small menu shown by clicking the
+volume cell (audio-menu.sh out) or the mic cell (audio-menu.sh in).
+
+Lists every output (or mic), each port as its own entry where a device has
+several (laptop speakers / headphone jack), with the active one marked.
+Picking one makes it the default; WirePlumber moves whatever is playing or
+recording over to it. Icons follow the bar's: the volume cell's format-icons
+in the waybar config, and the kinds in mic.sh.
+
+It stays running, hidden, so a click shows it at once: starting Python and
+GTK takes ~0.3 s, too slow for a menu. SIGUSR1 toggles the output menu,
+SIGUSR2 the mic menu (audio-menu.sh sends them, and starts this if it isn't
+running). It's drawn with GTK's cairo renderer, which maps in ~2 ms and keeps
+it off the GPUs.
+
+Like pomodoro-panel.py it's a transparent layer over the whole output, so a
+click anywhere outside the menu (or Escape) hides it at once. It opens on
+the focused output (sway's focus follows the mouse, so that's the one you
+clicked), near the end of the bar that holds the audio icons.
+"""
+
+import fcntl
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+from ctypes import CDLL
+from pathlib import Path
+
+# A click that arrives while this is still starting (SIGUSR1/2's default is
+# to kill) is remembered and shown once the window exists.
+PENDING = []
+signal.signal(signal.SIGUSR1, lambda *_: PENDING.append("out"))
+signal.signal(signal.SIGUSR2, lambda *_: PENDING.append("in"))
+
+# gtk4-layer-shell has to be loaded before libwayland-client, i.e. before Gtk.
+CDLL("libgtk4-layer-shell.so.0")
+os.environ.setdefault("GSK_RENDERER", "cairo")
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("Gtk4LayerShell", "1.0")
+from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as LayerShell  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+COLORS = HERE.parent / "colors" / "colors.dark.css"
+MIC_SCRIPT = HERE / "mic.sh"
+RUNTIME_CONFIG = Path("/tmp/waybar-runtime.jsonc")  # written by burn-in.sh
+RUNTIME_CSS = Path("/tmp/waybar-runtime.css")
+RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
+PIDFILE = RUNTIME / "waybar-audio-panel.pid"
+LOCKFILE = RUNTIME / "waybar-audio-panel.lock"
+WIDTH = 320
+SIDE_MARGIN = 120  # from the bar's end: about where the audio icons sit
+
+BT = "\U000f00af"
+# The keys waybar's pulseaudio module matches against port name + form factor.
+PORT_KEYS = ["headphone", "speaker", "hdmi", "headset", "hands-free", "portable", "car", "hifi", "phone"]
+MIC_BADGES = {"laptop": "\U000f0322", "headset": "\U000f02ce", "bluetooth": BT,
+              "webcam": "\U000f05a0", "usb": "\U000f0553"}
+MIC = "\U000f036c"
+
+
+def pactl(*args):
+    return subprocess.run(["pactl", *args], capture_output=True, text=True).stdout.strip()
+
+
+def strip_jsonc(text):
+    """Drop // comments (outside strings) so json can parse the config."""
+    out, i, n, in_str = [], 0, len(text), False
+    while i < n:
+        c = text[i]
+        if in_str:
+            out.append(c)
+            if c == "\\":
+                out.append(text[i + 1])
+                i += 1
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True
+            out.append(c)
+        elif text.startswith("//", i):
+            i = text.find("\n", i)
+            if i < 0:
+                break
+            continue
+        else:
+            out.append(c)
+        i += 1
+    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))  # trailing commas
+
+
+def bar_config():
+    try:
+        return json.loads(strip_jsonc(RUNTIME_CONFIG.read_text()))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def output_icon(icons, name, port, form_factor):
+    """The icon waybar's volume cell would show for this output and port."""
+    def pick(value):
+        return value[-1] if isinstance(value, list) else value
+    if name in icons:
+        return pick(icons[name])
+    key = (port + form_factor).lower()
+    for k in PORT_KEYS:
+        if k in key and k in icons:
+            return pick(icons[k])
+    return pick(icons.get("default", "\U000f057e"))
+
+
+def mic_kinds():
+    """The [source-name]=kind overrides listed in mic.sh."""
+    try:
+        return dict(re.findall(r"^\s*\[([^\]]+)\]=(\w+)", MIC_SCRIPT.read_text(), re.M))
+    except OSError:
+        return {}
+
+
+def mic_kind(kinds, src, port):
+    """Same rules as mic.sh."""
+    props = src.get("properties", {})
+    bus, ff = props.get("device.bus", ""), props.get("device.form_factor", "")
+    if src["name"] in kinds:
+        return kinds[src["name"]]
+    if bus == "bluetooth" or src["name"].startswith("bluez"):
+        return "bluetooth"
+    if ff in ("headset", "hands-free", "headphone"):
+        return "headset"
+    if ff == "webcam" or re.search("webcam|camera", src.get("description", ""), re.I):
+        return "webcam"
+    if re.search("headset|headphone", port):
+        return "headset"
+    if ff == "internal" or "internal" in port:
+        return "laptop"
+    if bus == "usb":
+        return "usb"
+    if port == "analog-input-mic":
+        return "headset"
+    return "laptop"
+
+
+def entries(direction):
+    """[(label, icon, device, port or None, active)] for outputs or mics."""
+    kind = "sinks" if direction == "out" else "sources"
+    # Both pactl calls at once: each spends ~7 ms connecting.
+    listing = subprocess.Popen(["pactl", "-f", "json", "list", kind],
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    default = pactl("get-default-sink" if direction == "out" else "get-default-source")
+    try:
+        devices = json.loads(listing.communicate()[0])
+    except json.JSONDecodeError:
+        devices = []
+    icons = bar_config().get("pulseaudio", {}).get("format-icons", {})
+    kinds = mic_kinds()
+    result = []
+    for dev in devices:
+        props = dev.get("properties", {})
+        if dev["name"].endswith(".monitor") or props.get("device.class") == "monitor":
+            continue
+        ports = [p for p in dev.get("ports", []) if p.get("availability") != "not available"]
+        port_names = {p["name"]: p.get("description", "") for p in dev.get("ports", [])}
+        choices = [p["name"] for p in ports] if len(ports) > 1 else [dev.get("active_port") or ""]
+        name = re.sub(r" (Analog|Digital)? ?(Stereo|Mono|Surround [\d.]+)\b.*$", "",
+                      dev.get("description", dev["name"]))
+        for port in choices:
+            # Built-in sound: the port says more ("Speakers", "Headphones",
+            # "Internal Microphone") than the controller's name does.
+            if props.get("device.bus") == "pci" and port_names.get(port):
+                label = port_names[port]
+            else:
+                label = name
+            if direction == "out":
+                icon = output_icon(icons, dev["name"], port, props.get("device.form_factor", ""))
+                if dev["name"].startswith("bluez"):
+                    icon += BT
+            else:
+                badge = MIC_BADGES.get(mic_kind(kinds, dev, port), "")
+                icon = f'{MIC}<span font_size="60%" rise="-4pt">{badge}</span>'
+            active = dev["name"] == default and (len(choices) == 1 or port == dev.get("active_port"))
+            result.append((label, icon, dev["name"], port if len(choices) > 1 else None, active))
+    return result
+
+
+def select(direction, device, port):
+    kind = "sink" if direction == "out" else "source"
+    if port:
+        pactl(f"set-{kind}-port", device, port)
+    pactl(f"set-default-{kind}", device)
+
+
+def palette():
+    colors = {"fg": "#acb0d0", "bg": "rgba(8, 8, 11, 0.95)", "inactive": "#787c99", "blue": "#7aa2f7"}
+    try:
+        for name, value in re.findall(r"@define-color\s+([\w-]+)\s+([^;@]+);", COLORS.read_text()):
+            colors[name] = value.strip()
+    except OSError:
+        pass
+    colors["accent"] = colors["blue"]
+    try:  # burn-in.sh's per-boot accent
+        found = re.findall(r"#custom-pomodoro\s*\{\s*color:\s*(#[0-9a-fA-F]{6})", RUNTIME_CSS.read_text())
+        if found:
+            colors["accent"] = found[-1]
+    except OSError:
+        pass
+    return colors
+
+
+CSS = """
+window { background: transparent; }
+.panel {
+    background: {bg};
+    color: {fg};
+    border-radius: 14px;
+    border-bottom: 2px solid {accent};
+    padding: 10px;
+    font-family: 'CaskaydiaCove Nerd Font Propo';
+    font-weight: 700;
+}
+.title { font-size: 12px; color: {inactive}; margin: 0 6px 4px 6px; }
+button {
+    background: transparent;
+    color: {fg};
+    border: none;
+    border-radius: 10px;
+    padding: 6px 8px;
+    box-shadow: none;
+}
+button:hover { background: rgba(255, 255, 255, 0.08); }
+button.active { background: rgba(255, 255, 255, 0.06); color: {accent}; }
+.icon { font-size: 18px; min-width: 30px; }
+.name { font-size: 12px; }
+.check { color: {accent}; }
+.footer { font-size: 11px; color: {inactive}; }
+separator { background: rgba(255, 255, 255, 0.08); margin: 4px 0; }
+"""
+
+
+class Panel(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Audio")
+        self.direction = "out"
+
+        LayerShell.init_for_window(self)
+        LayerShell.set_namespace(self, "audio-panel")
+        LayerShell.set_layer(self, LayerShell.Layer.OVERLAY)
+        # Exclusive, so Escape works: sway takes an on-demand surface's focus
+        # straight back. Only while shown; hidden, the surface is unmapped.
+        LayerShell.set_keyboard_mode(self, LayerShell.KeyboardMode.EXCLUSIVE)
+        for e in (LayerShell.Edge.TOP, LayerShell.Edge.BOTTOM,
+                  LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT):
+            LayerShell.set_anchor(self, e, True)
+        LayerShell.set_exclusive_zone(self, -1)
+
+        self.provider = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), self.provider, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+
+        self.panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2,
+                             css_classes=["panel"], halign=Gtk.Align.START)
+        self.panel.set_size_request(WIDTH, -1)
+        self.set_child(self.panel)
+
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self.on_key)
+        self.add_controller(keys)
+        clicks = Gtk.GestureClick(button=0)
+        clicks.connect("pressed", self.on_press)
+        self.add_controller(clicks)
+        motion = Gtk.EventControllerMotion()
+        motion.connect("leave", lambda *_: self.set_visible(False))  # pointer went to another monitor
+        self.add_controller(motion)
+
+    def toggle(self, direction):
+        if self.get_visible() and direction == self.direction:
+            self.set_visible(False)
+        else:
+            self.show_menu(direction)
+        return True  # keep the signal handler
+
+    def show_menu(self, direction):
+        self.direction = direction
+        config = bar_config()  # burn-in.sh may have moved the bar since
+        css = CSS
+        for name, value in palette().items():
+            css = css.replace("{" + name + "}", value)
+        self.provider.load_from_string(css)
+
+        box = self.panel
+        bar_height = int(config.get("height", 30))
+        if config.get("position") == "bottom":
+            box.set_valign(Gtk.Align.END)
+            box.set_margin_top(0)
+            box.set_margin_bottom(bar_height + 6)
+        else:
+            box.set_valign(Gtk.Align.START)
+            box.set_margin_bottom(0)
+            box.set_margin_top(bar_height + 6)
+
+        while (child := box.get_first_child()) is not None:
+            box.remove(child)
+        box.append(Gtk.Label(label="Sound output" if direction == "out" else "Microphone",
+                             xalign=0, css_classes=["title"]))
+        items = entries(direction)
+        if not items:
+            box.append(Gtk.Label(label="No devices", css_classes=["footer"]))
+        for label, icon, device, port, active in items:
+            row = Gtk.Box(spacing=8)
+            glyph = Gtk.Label(xalign=0.5, css_classes=["icon"])
+            glyph.set_markup(icon)
+            row.append(glyph)
+            row.append(Gtk.Label(label=label, xalign=0, hexpand=True, css_classes=["name"],
+                                 ellipsize=3, max_width_chars=34))  # 3 = Pango END
+            row.append(Gtk.Label(label="\U000f012c" if active else "", css_classes=["check"]))
+            button = Gtk.Button(child=row)
+            if active:
+                button.add_css_class("active")
+            button.connect("clicked", self.on_pick, device, port)
+            box.append(button)
+        box.append(Gtk.Separator())
+        settings = Gtk.Button(child=Gtk.Label(label="\U000f0493  Sound settings", xalign=0,
+                                              css_classes=["footer"]))
+        settings.connect("clicked", self.on_settings)
+        box.append(settings)
+
+        # Near the end of the bar that holds the audio icons. (Not under the
+        # pointer: sway doesn't report it until it moves, and moving the menu
+        # then would make it jump as you reach for it.)
+        right = "pulseaudio" in str(config.get("modules-right", ""))
+        box.set_halign(Gtk.Align.END if right else Gtk.Align.START)
+        box.set_margin_start(SIDE_MARGIN)
+        box.set_margin_end(SIDE_MARGIN)
+        self.present()
+
+    def on_pick(self, _button, device, port):
+        select(self.direction, device, port)
+        self.set_visible(False)
+
+    def on_settings(self, *_):
+        tab = "3" if self.direction == "out" else "4"
+        subprocess.Popen(["pavucontrol", f"--tab={tab}"], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.set_visible(False)
+
+    def on_key(self, _ctl, keyval, *_):
+        if keyval == Gdk.KEY_Escape:
+            self.set_visible(False)
+            return True
+        return False
+
+    def on_press(self, _gesture, _n, x, y):
+        hit = self.pick(x, y, Gtk.PickFlags.DEFAULT)
+        if hit is None or not (hit == self.panel or hit.is_ancestor(self.panel)):
+            self.set_visible(False)
+
+
+def running_pid():
+    """The pid of the running menu process, if any."""
+    try:
+        pid = int(PIDFILE.read_text())
+        if b"audio-panel" in Path(f"/proc/{pid}/cmdline").read_bytes():
+            return pid
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def main():
+    arg = sys.argv[1] if len(sys.argv) > 1 else "--daemon"
+    if arg == "--list":  # debugging: print what the menus would show
+        for d in ("out", "in"):
+            for label, icon, device, port, active in entries(d):
+                print(d, "*" if active else " ", icon, label, "|", device, port or "")
+        return 0
+    if arg not in ("out", "in", "--daemon"):
+        print("usage: audio-panel.py [out|in|--daemon|--list]", file=sys.stderr)
+        return 1
+    # One copy only. If another holds the lock it's running or starting:
+    # wait for its pidfile (written once it can take signals), then signal it.
+    lock = open(LOCKFILE, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        if arg != "--daemon":
+            for _ in range(100):
+                pid = running_pid()
+                if pid:
+                    os.kill(pid, signal.SIGUSR1 if arg == "out" else signal.SIGUSR2)
+                    break
+                time.sleep(0.02)
+        return 0
+
+    try:
+        gi.require_version("GLibUnix", "2.0")
+        from gi.repository import GLibUnix
+        add_signal = GLibUnix.signal_add
+    except (ImportError, ValueError):
+        add_signal = GLib.unix_signal_add
+
+    app = Gtk.Application(application_id=None)
+
+    def activate(app):
+        app.hold()  # stay running while hidden
+        panel = Panel(app)
+        add_signal(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, lambda: panel.toggle("out"))
+        add_signal(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, lambda: panel.toggle("in"))
+        PIDFILE.write_text(str(os.getpid()))  # now clicks can reach us
+        wanted = PENDING[-1:] or ([arg] if arg != "--daemon" else [])
+        if wanted:
+            panel.show_menu(wanted[0])
+
+    app.connect("activate", activate)
+    add_signal(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: app.quit() or False)
+    try:
+        return app.run([])
+    finally:
+        try:
+            if PIDFILE.read_text() == str(os.getpid()):
+                PIDFILE.unlink()
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -27,6 +27,7 @@
 #disk,
 #backlight,
 #pulseaudio,
+#custom-mic,
 #custom-pomodoro,
 #tray,
 #custom-gpu,
@@ -43,6 +44,12 @@
 #battery        { border-bottom-color: @fg;     background: @vitals-bg; }
 #backlight      { border-bottom-color: @yellow; background: @vitals-bg; }
 #pulseaudio     { border-bottom-color: @red; background: @vitals-bg; }
+#custom-mic     { border-bottom-color: @red; background: @vitals-bg; }
+
+/* Silent output, muted or at 0%: greyed out (the icon still shows the device). */
+#pulseaudio.muted,
+#pulseaudio.zero,
+#custom-mic.muted { color: @inactive; }
 
 #custom-mpris-prev,
 #custom-mpris-now,

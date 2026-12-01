@@ -1,6 +1,27 @@
 #!/usr/bin/env bash
 
 state_file="${XDG_RUNTIME_DIR:-/tmp}/waybar-gpu-index"
+name_cache="${XDG_RUNTIME_DIR:-/tmp}/waybar-gpu-names"   # pci slot|name lines
+
+# This runs every 2 s, so it must not wake a sleeping GPU: reading a PCI
+# device's config space (lspci, nvidia-smi) powers it up, and polling would
+# keep it awake for good. GPU names come from lspci once per boot (cached);
+# the NVIDIA GPU is only queried while it's already awake (its name is
+# cached from nvidia-smi).
+gpu_name() {  # pci-device-path fallback
+    local slot=${1##*/} name
+    name=$(grep -m1 "^$slot|" "$name_cache" 2>/dev/null | cut -d'|' -f2-)
+    if [ -z "$name" ]; then
+        name=$(lspci -s "$slot" 2>/dev/null | sed 's/^[^ ]* [^:]*: //; s/ (rev .*//')
+        [ -n "$name" ] && echo "$slot|$name" >> "$name_cache"
+    fi
+    echo "${name:-$2}"
+}
+
+nv_dev=
+for d in /sys/bus/pci/devices/*; do
+    [ "$(<"$d/vendor")" = 0x10de ] && [[ "$(<"$d/class")" == 0x03* ]] && { nv_dev=$d; break; }
+done
 
 # Must match format-icons in waybar/config.jsonc's custom/gpu module.
 ICON_INTEGRATED=$'\U000f0328'  # md-layers
@@ -49,17 +70,22 @@ amd_stats() {
         temp=$((temp_raw / 1000)); break
     done
     name=$(cat "$p/product_name" 2>/dev/null)
-    [ -z "$name" ] && name=$(lspci 2>/dev/null | grep -E 'VGA|3D|Display' | grep -i amd | head -1 | sed 's/.*: //;s/ (.*//')
-    [ -z "$name" ] && name="AMD GPU"
+    [ -z "$name" ] && name=$(gpu_name "$(readlink -f "$p")" "AMD GPU")
     echo "${name}|${usage}|${um}|${tm}|${temp}"
 }
 
 nvidia_stats() {
     local line name usage um tm temp
+    if [ -n "$nv_dev" ] && [ "$(<"$nv_dev/power/runtime_status")" != active ]; then
+        # Name as nvidia-smi last reported it (lspci would wake the GPU).
+        name=$(grep -m1 "^nvidia|" "$name_cache" 2>/dev/null | cut -d'|' -f2-)
+        echo "${name:-NVIDIA GPU}|asleep|||"; return
+    fi
     line=$(nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu \
            --format=csv,noheader,nounits 2>/dev/null | head -1)
     [ -z "$line" ] && return
     name=$(echo "$line" | cut -d',' -f1 | xargs)
+    grep -q "^nvidia|" "$name_cache" 2>/dev/null || echo "nvidia|$name" >> "$name_cache"
     usage=$(echo "$line" | cut -d',' -f2 | xargs)
     um=$(echo "$line"    | cut -d',' -f3 | xargs)
     tm=$(echo "$line"    | cut -d',' -f4 | xargs)
@@ -87,6 +113,9 @@ tooltip_section() {
     local IFS='|'; read -r name usage um tm temp <<< "$1"
     local label="${2:+  ($2)}"
     local icon="${3:+$3 }"
+    if [ "$usage" = asleep ]; then
+        printf '%s%s%s\nAsleep (powered off)' "$icon" "$name" "$label"; return
+    fi
     printf '%s%s%s\nGPU: %s%%\nVRAM: %s/%s MB\nTemp: %s°C' \
         "$icon" "$name" "$label" "$usage" "$um" "$tm" "$temp"
 }
@@ -143,6 +172,7 @@ idx=$(( idx % count ))
 
 IFS='|' read -r _ usage um _ temp <<< "${gpus[$idx]}"
 bar_text="${usage}% ${um}M ${temp}°C "
+[ "$usage" = asleep ] && bar_text="asleep "
 
 tooltip=""
 for i in "${!gpus[@]}"; do

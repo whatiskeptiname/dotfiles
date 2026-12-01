@@ -104,7 +104,7 @@ INFO_GROUP=()
 for m in "${INFO_SHUFFLED[@]}"; do INFO_GROUP+=("\"$m\""); done
 INFO_GROUP+=('"sway/workspaces"')
 
-SLIDERS=("pulseaudio#source" pulseaudio backlight)
+SLIDERS=("custom/mic" pulseaudio backlight)
 SLIDERS_SHUFFLED=($(printf '%s\n' "${SLIDERS[@]}" | shuf))
 # Media leads the group (index 0 = closest to clock) — it should always be
 # the control-side module nearest the clock, whichever side it lands on.
@@ -136,7 +136,7 @@ fi
 sed \
   -e "s/\"position\": \"[^\"]*\"/\"position\": \"$POSITION\"/" \
   -e "s|\"modules-left\": \[\"sway/workspaces\", \"custom/cpu\", \"memory\", \"custom/gpu\", \"disk\", \"battery\"\]|\"modules-left\": [$MODULES_LEFT]|" \
-  -e "s|\"modules-right\": \[\"custom/mpris-prev\", \"custom/mpris-now\", \"custom/mpris-next\", \"custom/cava\", \"pulseaudio#source\", \"pulseaudio\", \"backlight\", \"custom/notification\", \"tray\"\]|\"modules-right\": [$MODULES_RIGHT]|" \
+  -e "s|\"modules-right\": \[\"custom/mpris-prev\", \"custom/mpris-now\", \"custom/mpris-next\", \"custom/cava\", \"custom/mic\", \"pulseaudio\", \"backlight\", \"custom/notification\", \"tray\"\]|\"modules-right\": [$MODULES_RIGHT]|" \
   -e "s/∶/$CLOCK_SEP/g" \
   "$WAYBAR_TEMPLATE" > "$WAYBAR_RUNTIME"
 
@@ -146,7 +146,7 @@ sed \
 # sweep across each group instead of a scrambled set of unrelated shades.
 # The mpris cluster gets one shared shade across all four selectors,
 # rather than one slot per module, since it should read as one cell.
-css_id() {  # "custom/gpu" -> "#custom-gpu"; "pulseaudio#source" -> "#pulseaudio.source"
+css_id() {  # "custom/gpu" -> "#custom-gpu"; "pulseaudio#x" -> "#pulseaudio.x"
     local name="$1"
     if [[ "$name" == *"#"* ]]; then
         echo "#${name%%#*}.${name##*#}"

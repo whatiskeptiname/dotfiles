@@ -10,7 +10,7 @@
 
     "modules-left": ["sway/workspaces", "custom/cpu", "memory", "custom/gpu", "disk", "battery"],
     "modules-center": ["custom/pomodoro"],
-    "modules-right": ["custom/mpris-prev", "custom/mpris-now", "custom/mpris-next", "custom/cava", "pulseaudio#source", "pulseaudio", "backlight", "custom/notification", "tray"],
+    "modules-right": ["custom/mpris-prev", "custom/mpris-now", "custom/mpris-next", "custom/cava", "custom/mic", "pulseaudio", "backlight", "custom/notification", "tray"],
 
     "sway/workspaces": {
         "disable-scroll": true,
@@ -156,25 +156,67 @@
     },
 
     "pulseaudio": {
+        // The icon shows where sound is going: waybar matches the output's
+        // port name and form factor against these keys (speaker, headphone,
+        // headset, hdmi, ...); -muted keys are used while muted. Bluetooth
+        // outputs add a Bluetooth mark after the icon. The mic cell
+        // (scripts/mic.sh) is always a mic with a small device badge, so the
+        // two cells never look alike.
         "format": "{icon} {volume}%",
-        "format-muted": "󰝟",
+        "format-muted": "{icon}",
+        // At 0% (not muted) the cell gets the "zero" class: style.css greys
+        // it out like muted, keeping the device icon and "0%".
+        "states": { "audible": 1, "zero": 0 },
+        "format-bluetooth": "{icon}󰂯 {volume}%",
+        "format-bluetooth-muted": "{icon}󰂯",
         "format-icons": {
-            "headphone": "󰋋",
-            "default": ["󰕿", "󰖀", "󰕾"]
+            // Outputs that misreport what they are, by exact sink name
+            // (pactl get-default-sink); these keys win over the generic ones.
+            // SIMGOT EW300 DSP: a USB DAC cable for IEMs, with an inline mic,
+            // that calls its output "Speakers": shown as a headset.
+            "alsa_output.usb-LE_XIAN_SIMGOT_EW300_DSP_2024-07-03-0000-0000-0000-00.analog-stereo":       "󰋎",
+            "alsa_output.usb-LE_XIAN_SIMGOT_EW300_DSP_2024-07-03-0000-0000-0000-00.analog-stereo-muted": "󰋐",
+            "speaker":          ["󰕿", "󰖀", "󰕾"],
+            "speaker-muted":    "󰝟",
+            "headphone":        "󰋋",
+            "headphone-muted":  "󰟎",
+            "headset":          "󰋎",
+            "headset-muted":    "󰋐",
+            "hands-free":       "󰋎",
+            "hands-free-muted": "󰋐",
+            "hdmi":             "󰍹",
+            "hdmi-muted":       "󰝟",
+            "portable":         "󰓃",
+            "portable-muted":   "󰝟",
+            "hifi":             "󰓃",
+            "hifi-muted":       "󰝟",
+            "car":              "󰄋",
+            "car-muted":        "󰝟",
+            "phone":            "󰄜",
+            "phone-muted":      "󰝟",
+            "default":          ["󰕿", "󰖀", "󰕾"],
+            "default-muted":    "󰝟"
         },
-        "on-click": "pavucontrol --tab=3",
+        "tooltip-format": "{desc} · {volume}%",
+        // Click: pick the output (scripts/audio-menu.sh). Right-click: mute.
+        "on-click": "~/.config/waybar/scripts/audio-menu.sh out",
+        "on-click-right": "swayosd-client --output-volume mute-toggle",
         "on-scroll-up": "swayosd-client --output-volume raise",
         "on-scroll-down": "swayosd-client --output-volume lower"
     },
 
-    "pulseaudio#source": {
-        "format": "{format_source}",
-        "format-source": "󰍬",
-        "format-source-muted": "󰍭",
-        "on-click": "pactl set-source-mute @DEFAULT_SOURCE@ toggle",
+    // Mic: the icon shows the kind of mic in use (laptop, separate mic,
+    // headset, webcam; Bluetooth mark for Bluetooth), crossed out while
+    // muted. See scripts/mic.sh, which also lists mics that need naming.
+    "custom/mic": {
+        "exec": "~/.config/waybar/scripts/mic.sh",
+        "return-type": "json",
+        "format": "{}",
+        // Click: pick the mic (scripts/audio-menu.sh). Right-click: mute.
+        "on-click": "~/.config/waybar/scripts/audio-menu.sh in",
+        "on-click-right": "swayosd-client --input-volume mute-toggle",
         "on-scroll-up": "swayosd-client --input-volume raise",
-        "on-scroll-down": "swayosd-client --input-volume lower",
-        "tooltip-format": "Mic: {source_volume}%"
+        "on-scroll-down": "swayosd-client --input-volume lower"
     },
 
     "custom/notification": {

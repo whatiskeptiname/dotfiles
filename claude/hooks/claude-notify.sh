@@ -105,8 +105,13 @@ while [ -n "$p" ] && [ "$p" -gt 1 ]; do
     p=$(awk '{ print $4 }' "/proc/$p/stat" 2>/dev/null)
 done
 
-action=$(notify-send -a "Claude Code" -i "$icon" -u "$urgency" \
-    -h "string:x-canonical-private-synchronous:claude-$session" \
+# notify-send -w waits for a click. Each new notification replaces this
+# session's previous one, so end that one's wait (the notification itself
+# stays until replaced); stop waiting after an hour regardless.
+tag="claude-$session"
+pkill -f "x-canonical-private-synchronous:$tag( |$)" 2>/dev/null
+action=$(timeout 1h notify-send -a "Claude Code" -i "$icon" -u "$urgency" \
+    -h "string:x-canonical-private-synchronous:$tag" \
     ${window_pid:+-A "default=Show"} -w "$title" "$body")
 [ "$action" = default ] && [ -n "$window_pid" ] && swaymsg "[pid=$window_pid] focus" >/dev/null
 ) </dev/null >/dev/null 2>&1 &

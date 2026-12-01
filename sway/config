@@ -242,9 +242,15 @@ bindsym $mod+Shift+Delete exec $HOME/.config/sway/scripts/powermenu.sh
 exec copyq            # clipboard manager (tray)
 exec_always sh -c 'pkill -x swaync; swaync'  # notification daemon
 exec swayosd-server   # OSD for volume/brightness
-exec playerctld daemon  # track the active MPRIS player, so bare `playerctl` doesn't read a stale Stopped one
+# Track the active MPRIS player so bare `playerctl` doesn't read a stale
+# Stopped one. (No inline comments with commas: sway splits commands on them.)
+exec playerctld daemon
 exec $HOME/.config/sway/scripts/charger-sound.sh  # sound on charger plug/unplug
-exec $HOME/.config/sway/scripts/battery-alert.sh  # low-battery alerts, shown even in DND
+# Low-battery alerts (shown even in DND) and auto-sleep at 5%.
+exec $HOME/.config/sway/scripts/battery-alert.sh
+# The bar's output/mic menu (click the volume or mic icon), kept running so
+# it opens instantly.
+exec $HOME/.config/waybar/scripts/audio-panel.py --daemon
 exec nm-applet --indicator  # wifi (tray)
 exec blueman-applet   # bluetooth (tray)
 
