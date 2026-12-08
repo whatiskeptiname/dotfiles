@@ -53,9 +53,11 @@ emit() {
                    elif $port == "analog-input-mic" then "headset"
                    else "laptop" end ) as $kind
             | ($s.volume | to_entries[0].value.value_percent // "?") as $vol
-            | { text: cell($s.mute; badges[$kind]),
+            # Like the volume cell: the level after the icon, icon only when
+            # muted, greyed out (style.css) when muted or at 0%.
+            | { text: (cell($s.mute; badges[$kind]) + (if $s.mute then "" else " \($vol)" end)),
                 alt: $kind,
-                class: (if $s.mute then "muted" else $kind end),
+                class: (if $s.mute then "muted" elif $vol == "0%" then "zero" else $kind end),
                 tooltip: "\($s.description | gsub("&"; "&amp;") | gsub("<"; "&lt;"))\n\(if $s.mute then "Muted" else "Mic: \($vol)" end)" }
           end')
     # Written by this shell itself: once waybar is gone (it was restarted),
@@ -74,7 +76,8 @@ while :; do
     while read -r line; do
         sub=$!
         case $line in *" on source "*|*" on server "*) ;; *) continue ;; esac
-        while read -r -t 0.1 _; do :; done
+        # Short enough that each scroll step still shows, as the volume cell's does.
+        while read -r -t 0.03 _; do :; done
         emit
     done < <(exec pactl subscribe 2>/dev/null)
     sleep 1

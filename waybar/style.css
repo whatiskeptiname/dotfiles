@@ -51,10 +51,11 @@
 #pulseaudio     { border-bottom-color: @red; background: @vitals-bg; }
 #custom-mic     { border-bottom-color: @red; background: @vitals-bg; }
 
-/* Silent output, muted or at 0%: greyed out (the icon still shows the device). */
+/* Silent output or mic, muted or at 0%: greyed out (the icon still shows the device). */
 #pulseaudio.muted,
 #pulseaudio.zero,
-#custom-mic.muted { color: @inactive; }
+#custom-mic.muted,
+#custom-mic.zero { color: @inactive; }
 
 #custom-mpris-prev,
 #custom-mpris-now,
