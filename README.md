@@ -337,6 +337,24 @@ connected or removed. Started once per session from `sway/config`.
   click doesn't show the remaining time. After that, clicks toggle it as usual
 - Started once per session from `sway/config`
 
+### Sharing Computer Audio in Calls (`waybar/scripts/share-audio.sh`)
+Screen sharing on sway carries video only (xdg-desktop-portal-wlr has no
+audio), so Teams, Meet, Messenger and the like can't send your computer's
+sound with a whole-screen share. This sends it through the microphone
+instead, without echo:
+- In the mic menu (click the mic icon), turn on **Share computer audio**. A
+  new mic, "Mic + computer audio" (share badge), becomes the default: your
+  voice plus whatever apps you choose. Calls using the default mic pick it up;
+  otherwise choose it in the call's audio settings
+- In the speaker menu, **Heard in calls** lists what's playing; switch on the
+  apps the call should hear. You still hear them too. Leave the call app
+  itself off, so nobody hears themselves back
+- Turn the switch off, or pick another mic, to go back to your normal mic
+- Chrome plays all its tabs as one stream, so media to share has to play in
+  another app (mpv, VLC, Firefox, a game) when the call is in Chrome
+- Meet and Teams suppress background noise on the mic, which can muffle
+  music; their audio settings can turn that off
+
 ### Claude Code Notifications (`claude/hooks/claude-notify.sh`)
 Run by Claude Code's `Stop` and `Notification` hooks:
 - **Done** — `Claude · <project> · done in 1m 10s`, with your request and the

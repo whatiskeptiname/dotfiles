@@ -6,6 +6,7 @@
 #   bluetooth  Bluetooth headset                  󰂯
 #   webcam     a camera's mic                     󰖠
 #   usb        a separate USB mic                 󰕓
+#   share      your mic + apps shared into calls  󱒃  (share-audio.sh)
 # The volume cell uses full-size device icons, so the two never look alike.
 #
 # Waybar's pulseaudio module can't vary the mic icon, hence this script. It
@@ -18,6 +19,8 @@
 declare -A KIND=(
     # SIMGOT EW300 DSP: USB DAC cable for IEMs with an inline mic
     [alsa_input.usb-LE_XIAN_SIMGOT_EW300_DSP_2024-07-03-0000-0000-0000-00.mono-fallback]=headset
+    # Your mic plus the apps shared into calls (share-audio.sh)
+    [share_mic]=share
 )
 
 overrides=$(for k in "${!KIND[@]}"; do printf '%s\t%s\n' "$k" "${KIND[$k]}"; done |
@@ -29,7 +32,7 @@ emit() {
     json=$(pactl -f json list sources 2>/dev/null | jq -c --arg n "$def" --argjson kinds "$overrides" '
         def badges: {
             laptop: "󰌢", headset: "󰋎", bluetooth: "󰂯",
-            webcam: "󰖠", usb: "󰕓"
+            webcam: "󰖠", usb: "󰕓", share: "󱒃"
         };
         # Mic glyph plus the badge: smaller and lowered, like a subscript.
         def cell($muted; $badge):

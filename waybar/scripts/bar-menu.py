@@ -73,7 +73,12 @@ BT = "\U000f00af"
 # The keys waybar's pulseaudio module matches against port name + form factor.
 PORT_KEYS = ["headphone", "speaker", "hdmi", "headset", "hands-free", "portable", "car", "hifi", "phone"]
 MIC_BADGES = {"laptop": "\U000f0322", "headset": "\U000f02ce", "bluetooth": BT,
-              "webcam": "\U000f05a0", "usb": "\U000f0553"}
+              "webcam": "\U000f05a0", "usb": "\U000f0553", "share": "\U000f1483"}
+# share-audio.sh's devices: share_sink is where apps heard in calls play,
+# share_mix is internal, share_mic is your mic plus those apps.
+SHARE_SCRIPT = HERE / "share-audio.sh"
+SHARE_SINK, SHARE_MIX, SHARE_MIC = "share_sink", "share_mix", "share_mic"
+SHARE = "\U000f1483"
 MIC = "\U000f036c"
 
 
@@ -159,8 +164,9 @@ def mic_kind(kinds, src, port):
 
 
 def entries(direction):
-    """([(label, icon, device, port or None, active)], muted) for outputs or
-    mics; muted is the default device's mute state."""
+    """([(label, icon, device, port or None, active)], muted, sharing) for
+    outputs or mics; muted is the default device's mute state, sharing
+    whether share-audio.sh is on."""
     kind = "sinks" if direction == "out" else "sources"
     # Both pactl calls at once: each spends ~7 ms connecting.
     listing = subprocess.Popen(["pactl", "-f", "json", "list", kind],
@@ -174,9 +180,13 @@ def entries(direction):
     kinds = mic_kinds()
     result = []
     muted = any(dev.get("mute") for dev in devices if dev["name"] == default)
+    names = {dev["name"] for dev in devices}
+    sharing = (SHARE_SINK if direction == "out" else SHARE_MIC) in names
     for dev in devices:
         props = dev.get("properties", {})
         if dev["name"].endswith(".monitor") or props.get("device.class") == "monitor":
+            continue
+        if dev["name"] in (SHARE_SINK, SHARE_MIX):  # chosen per app instead, below
             continue
         ports = [p for p in dev.get("ports", []) if p.get("availability") != "not available"]
         port_names = {p["name"]: p.get("description", "") for p in dev.get("ports", [])}
@@ -199,7 +209,37 @@ def entries(direction):
                 icon = f'{MIC}<span font_size="60%" rise="-4pt">{badge}</span>'
             active = dev["name"] == default and (len(choices) == 1 or port == dev.get("active_port"))
             result.append((label, icon, dev["name"], port if len(choices) > 1 else None, active))
-    return result, muted
+    return result, muted, sharing
+
+
+def shared_streams():
+    """[(stream index, label, heard in calls)] for what's playing now, minus
+    share-audio.sh's own loopbacks."""
+    sinks = subprocess.Popen(["pactl", "list", "short", "sinks"],
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    out = subprocess.run(["pactl", "-f", "json", "list", "sink-inputs"],
+                         capture_output=True, text=True).stdout
+    share = next((line.split("\t")[0] for line in sinks.communicate()[0].splitlines()
+                  if line.split("\t")[1:2] == [SHARE_SINK]), None)
+    try:
+        streams = json.loads(out)
+    except json.JSONDecodeError:
+        return []
+    result = []
+    for st in streams:
+        props = st.get("properties", {})
+        if props.get("node.name", "").startswith(("output.loopback", "input.loopback")):
+            continue
+        app = props.get("application.name") or props.get("application.process.binary") or "App"
+        media = props.get("media.name", "")
+        label = app if media in ("", "Playback", "playback", "audio stream") else f"{app} · {media}"
+        result.append((st["index"], label, str(st.get("sink")) == share))
+    return result
+
+
+def set_sharing(on):
+    subprocess.run([str(SHARE_SCRIPT), "on" if on else "off"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
 
 
 def brightness():
@@ -214,6 +254,11 @@ def brightness():
 
 def select(direction, device, port):
     kind = "sink" if direction == "out" else "source"
+    if direction == "in" and device != SHARE_MIC:
+        # Another mic while sharing: stop sharing first (it restores the
+        # mic it replaced, then this picks the one asked for).
+        if SHARE_MIC in pactl("list", "short", "sources"):
+            set_sharing(False)
     if port:
         pactl(f"set-{kind}-port", device, port)
     pactl(f"set-default-{kind}", device)
@@ -396,7 +441,7 @@ class Panel(Gtk.ApplicationWindow):
         return False
 
     def build_devices(self, box, direction):
-        items, muted = entries(direction)
+        items, muted, sharing = entries(direction)
         if not items:
             box.append(Gtk.Label(label="No devices", css_classes=["footer"]))
         for label, icon, device, port, active in items:
@@ -425,6 +470,35 @@ class Panel(Gtk.ApplicationWindow):
         box.append(row)
         self.show_mute_icon(muted)
 
+        if direction == "in":
+            # Turn sharing on or off (share-audio.sh); the list then shows
+            # (or drops) the "Mic + computer audio" mic.
+            row = Gtk.Box(spacing=8, margin_start=8, margin_end=8, margin_top=2, margin_bottom=2)
+            row.append(Gtk.Label(label=SHARE, css_classes=["icon"]))
+            row.append(Gtk.Label(label="Share computer audio", xalign=0, hexpand=True,
+                                 css_classes=["name"]))
+            switch = Gtk.Switch(active=sharing, valign=Gtk.Align.CENTER)
+            switch.connect("notify::active", self.on_share)
+            row.append(switch)
+            box.append(row)
+        elif sharing:
+            # Which apps the call hears: each one's stream on share_sink or not.
+            box.append(Gtk.Separator())
+            box.append(Gtk.Label(label="Heard in calls", xalign=0, css_classes=["title"]))
+            streams = shared_streams()
+            if not streams:
+                box.append(Gtk.Label(label="Nothing playing", xalign=0, margin_start=8,
+                                     css_classes=["footer"]))
+            for index, label, shared in streams:
+                row = Gtk.Box(spacing=8, margin_start=8, margin_end=8, margin_top=2, margin_bottom=2)
+                row.append(Gtk.Label(label=SHARE if shared else "\U000f057e", css_classes=["icon"]))
+                row.append(Gtk.Label(label=label, xalign=0, hexpand=True, css_classes=["name"],
+                                     ellipsize=3, max_width_chars=30))
+                switch = Gtk.Switch(active=shared, valign=Gtk.Align.CENTER)
+                switch.connect("notify::active", self.on_stream_share, index, row.get_first_child())
+                row.append(switch)
+                box.append(row)
+
         settings = Gtk.Button(child=Gtk.Label(label="\U000f0493  Sound settings", xalign=0,
                                               css_classes=["footer"]))
         settings.connect("clicked", self.on_settings)
@@ -443,6 +517,16 @@ class Panel(Gtk.ApplicationWindow):
         subprocess.Popen(["pactl", f"set-{kind}-mute", target, "1" if muted else "0"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.show_mute_icon(muted)
+
+    def on_share(self, switch, _param):
+        set_sharing(switch.get_active())
+        GLib.idle_add(lambda: self.show_menu("in") and False)  # list the new mic
+
+    def on_stream_share(self, switch, _param, index, icon):
+        on = switch.get_active()
+        subprocess.Popen(["pactl", "move-sink-input", str(index), SHARE_SINK if on else "@DEFAULT_SINK@"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        icon.set_text(SHARE if on else "\U000f057e")
 
     def on_pick(self, _button, device, port):
         select(self.direction, device, port)
@@ -482,7 +566,8 @@ def main():
     if arg == "--list":  # debugging: print what the menus would show
         print("light", brightness(), "%")
         for d in ("out", "in"):
-            items, muted = entries(d)
+            items, muted, sharing = entries(d)
+            print(d, "sharing" if sharing else "not sharing")
             print(d, "muted" if muted else "not muted")
             for label, icon, device, port, active in items:
                 print(d, "*" if active else " ", icon, label, "|", device, port or "")
