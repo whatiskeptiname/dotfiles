@@ -37,6 +37,7 @@ Sway + Waybar setup on Fedora (Wayland). Includes a legacy i3 + polybar config i
 | `pavucontrol` | GUI mixer — clicking the waybar volume icon opens its Output Devices tab |
 | `brightnessctl` | Brightness control |
 | `swayosd` | On-screen display for volume/brightness/mic |
+| `wl-mirror` | "Duplicate" in the display settings (`Mod+Shift+p`): a live copy of the laptop screen on the others |
 | `swaync` | Notification center daemon |
 | `libnotify` / `notify-send` | Popups for focus mode (DND), pomodoro phase changes and low battery |
 | `pipewire-utils` / `pw-play` | Plays the charger, low-battery and pomodoro sounds |
@@ -137,7 +138,8 @@ ln -s ~/Documents/self/dotfiles/sway/scripts/lock.sh             ~/.config/sway/
 ln -s ~/Documents/self/dotfiles/sway/scripts/powermenu.sh        ~/.config/sway/scripts/powermenu.sh
 ln -s ~/Documents/self/dotfiles/sway/scripts/notify-osd.sh       ~/.config/sway/scripts/notify-osd.sh
 ln -s ~/Documents/self/dotfiles/sway/scripts/window-switcher.sh  ~/.config/sway/scripts/window-switcher.sh
-chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh
+ln -s ~/Documents/self/dotfiles/sway/scripts/displays.py         ~/.config/sway/scripts/displays.py
+chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh ~/Documents/self/dotfiles/sway/scripts/*.py
 ```
 
 > **No `~/.config/sway/config.d/` needed.** Fedora's stock `/etc/sway/config`
@@ -168,7 +170,7 @@ ln -s ~/Documents/self/dotfiles/starship/starship.toml ~/.config/starship.toml
 ### 7. Make scripts executable
 
 ```bash
-chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh
+chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh ~/Documents/self/dotfiles/sway/scripts/*.py
 chmod +x ~/Documents/self/dotfiles/waybar/scripts/*.sh ~/Documents/self/dotfiles/waybar/scripts/*.py
 ```
 
@@ -246,6 +248,7 @@ Log out and select **Sway** from your display manager, or run `sway` from a TTY.
 | `Mod+o` | File manager (Thunar) |
 | `Mod+n` | Toggle notification center (swaync) |
 | `Mod+Shift+n` | Toggle focus mode (mute all notifications / DND) |
+| `Mod+Shift+p` | Display settings: arrange screens, resolution, refresh rate, scale, orientation |
 | `Mod+Shift+s` | Screenshot — select region → annotate (grim+slurp+swappy) |
 | `Mod+Shift+Delete` | Power menu (rofi) |
 | `Mod+Shift+c` | Reload sway config |
@@ -354,6 +357,47 @@ instead, without echo:
   another app (mpv, VLC, Firefox, a game) when the call is in Chrome
 - Meet and Teams suppress background noise on the mic, which can muffle
   music; their audio settings can turn that off
+
+### Display Settings (`sway/scripts/displays.py`)
+
+A window for arranging screens, much like Windows' Settings > Display. Open it
+with `Mod+Shift+p`, from the button under the brightness slider (click the
+brightness icon), or from the notification that pops up when you plug in a
+screen.
+
+- **Arrange**: the screens show as numbered boxes in their real layout. Drag
+  one where you want it; on release it snaps against the others, edges
+  touching and lined up when close. **Identify** flashes each screen's
+  number on it.
+- **Per screen**: click a box, then set its resolution, refresh rate, scale
+  and orientation, and adaptive sync or HDR where the screen supports them.
+  **Use this display** turns it off (not the last one that's on).
+- **Multiple displays**: extend across every screen, duplicate screen 1 on
+  the others, or show only on one.
+
+Every change, moving a screen included, applies at once and asks "Keep these
+display settings?". Unless you keep it within 15 seconds, or if the window
+closes first, it goes back. Further changes in the meantime restart the 15
+seconds, and going back undoes all of them, to the settings you last kept.
+
+Settings are saved per monitor (make, model and serial), so a different
+monitor on the same HDMI port keeps its own. They go to
+`~/.local/state/displays.json` and, as sway `output` lines, to
+`~/.config/sway/outputs`, which the sway config includes after its default
+output lines. Neither file is in the repo.
+
+Which screens are off is applied by `displays.py --watch` (started by sway),
+not saved in sway's config. That way "Show only on the external screen"
+turns the laptop panel off only while that screen is plugged in. When you
+unplug it, the panel comes back on, so you're never left with no screen.
+
+**Duplicate** uses `wl-mirror` (`sudo dnf install wl-mirror`), because sway
+can't show one output on two screens. It runs a fullscreen copy of screen 1
+(the laptop panel) on each other screen, scaled to fit with black bars if
+the shapes differ. The watcher starts and stops it as screens come and go,
+and the settings window moves itself to screen 1 so the copy doesn't hide
+it. It adds a frame or two of delay, which is fine for slides and video, and
+anything moved onto the copied screen sits behind the copy.
 
 ### Claude Code Notifications (`claude/hooks/claude-notify.sh`)
 Run by Claude Code's `Stop` and `Notification` hooks:

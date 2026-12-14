@@ -55,6 +55,9 @@ for_window [urgent=latest] border pixel 3
 output eDP-1    pos 0    0 scale 1.5 mode 2560x1600@165Hz
 output eDP-2    pos 0    0 scale 1.5 mode 2560x1600@165Hz
 output HDMI-A-1 pos 1707 0 scale 1   mode 1920x1080@100Hz
+# What the display settings window ($mod+Shift+p) saved, per monitor. It
+# comes after the lines above so its settings win.
+include ~/.config/sway/outputs
 
 # Workspace assignment (1-5 → laptop, 6-10 → external)
 workspace 1  output eDP-1
@@ -235,6 +238,12 @@ bindsym $mod+c exec google-chrome
 bindsym $mod+p exec code
 bindsym $mod+o exec sh -c 'pkill -x thunar; sleep 0.1; thunar'
 
+# Display settings: arrange screens and set resolution, refresh rate, scale
+# and orientation (Win+P on Windows; also in the brightness menu)
+bindsym $mod+Shift+p exec $HOME/.config/sway/scripts/displays.py
+bindsym XF86Display exec $HOME/.config/sway/scripts/displays.py
+for_window [app_id="dotfiles.Displays"] floating enable
+
 # Power menu
 bindsym $mod+Shift+Delete exec $HOME/.config/sway/scripts/powermenu.sh
 
@@ -251,6 +260,9 @@ exec $HOME/.config/sway/scripts/battery-alert.sh
 # The bar's output/mic menus and brightness slider (click the volume, mic or
 # brightness icon), kept running so they open instantly.
 exec $HOME/.config/waybar/scripts/bar-menu.py --daemon
+# Keeps "Show only on ..." as screens are plugged in or out and offers the
+# display settings when a new one is connected.
+exec $HOME/.config/sway/scripts/displays.py --watch
 exec nm-applet --indicator  # wifi (tray)
 exec blueman-applet   # bluetooth (tray)
 

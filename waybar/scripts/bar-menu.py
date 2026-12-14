@@ -2,7 +2,8 @@
 """Small menus for the bar's audio and brightness cells, opened by clicking:
   volume cell      (bar-menu.sh out)    pick the sound output
   mic cell         (bar-menu.sh in)     pick the mic
-  brightness cell  (bar-menu.sh light)  a brightness slider
+  brightness cell  (bar-menu.sh light)  a brightness slider, and a button
+                                        for the display settings window
 
 The device lists show every output (or mic), each port as its own entry
 where a device has several (laptop speakers / headphone jack), with the
@@ -77,6 +78,7 @@ MIC_BADGES = {"laptop": "\U000f0322", "headset": "\U000f02ce", "bluetooth": BT,
 # share-audio.sh's devices: share_sink is where apps heard in calls play,
 # share_mix is internal, share_mic is your mic plus those apps.
 SHARE_SCRIPT = HERE / "share-audio.sh"
+DISPLAYS = HERE.parents[1] / "sway/scripts/displays.py"  # the display settings window
 SHARE_SINK, SHARE_MIX, SHARE_MIC = "share_sink", "share_mix", "share_mic"
 SHARE = "\U000f1483"
 MIC = "\U000f036c"
@@ -424,6 +426,18 @@ class Panel(Gtk.ApplicationWindow):
         row.append(self.scale)
         row.append(self.value)
         box.append(row)
+        box.append(Gtk.Separator())
+        row = Gtk.Box(spacing=8)
+        row.append(Gtk.Label(label="\U000f0379", css_classes=["icon"]))
+        row.append(Gtk.Label(label="Display settings", xalign=0, hexpand=True, css_classes=["name"]))
+        button = Gtk.Button(child=row)
+        button.connect("clicked", self.on_displays)
+        box.append(button)
+
+    def on_displays(self, _button):
+        self.set_visible(False)
+        subprocess.Popen([str(DISPLAYS)], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def on_slide(self, scale):
         level = int(round(scale.get_value()))
