@@ -66,7 +66,7 @@
         "interval": 1,
         "signal": 9,
         "on-click": "~/.config/waybar/scripts/click.sh custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh view",
-        "on-click-right": "~/.config/waybar/scripts/click.sh custom-pomodoro ~/.config/waybar/scripts/pomodoro-panel.py",
+        "on-click-right": "~/.config/waybar/scripts/click.sh custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh panel",
         "on-click-middle": "~/.config/waybar/scripts/click.sh custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh pause",
         "on-scroll-up": "~/.config/waybar/scripts/click.sh --scroll custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh adjust 1",
         "on-scroll-down": "~/.config/waybar/scripts/click.sh --scroll custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh adjust -1",

@@ -32,6 +32,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
 from ctypes import CDLL
 from pathlib import Path
@@ -237,6 +238,20 @@ def shared_streams():
         label = app if media in ("", "Playback", "playback", "audio stream") else f"{app} · {media}"
         result.append((st["index"], label, str(st.get("sink")) == share))
     return result
+
+
+# Audio changes run off the GTK thread, one at a time, so a click never waits
+# on pactl and the menu never freezes (sharing loads ~8 modules).
+AUDIO_LOCK = threading.Lock()
+
+
+def in_background(work, then=None):
+    def run():
+        with AUDIO_LOCK:
+            work()
+        if then:
+            GLib.idle_add(lambda: then() and False)
+    threading.Thread(target=run, daemon=True).start()
 
 
 def set_sharing(on):
@@ -533,8 +548,10 @@ class Panel(Gtk.ApplicationWindow):
         self.show_mute_icon(muted)
 
     def on_share(self, switch, _param):
-        set_sharing(switch.get_active())
-        GLib.idle_add(lambda: self.show_menu("in") and False)  # list the new mic
+        on = switch.get_active()
+        # Then list the new mic, if the menu is still open on it.
+        in_background(lambda: set_sharing(on),
+                      lambda: self.get_visible() and self.direction == "in" and self.show_menu("in"))
 
     def on_stream_share(self, switch, _param, index, icon):
         on = switch.get_active()
@@ -543,8 +560,9 @@ class Panel(Gtk.ApplicationWindow):
         icon.set_text(SHARE if on else "\U000f057e")
 
     def on_pick(self, _button, device, port):
-        select(self.direction, device, port)
         self.set_visible(False)
+        direction = self.direction
+        in_background(lambda: select(direction, device, port))
 
     def on_settings(self, *_):
         tab = "3" if self.direction == "out" else "4"

@@ -37,6 +37,7 @@ Sway + Waybar setup on Fedora (Wayland). Includes a legacy i3 + polybar config i
 | `pavucontrol` | GUI mixer — clicking the waybar volume icon opens its Output Devices tab |
 | `brightnessctl` | Brightness control |
 | `swayosd` | On-screen display for volume/brightness/mic |
+| `wayvnc` | Streams the tablet's virtual screen (`Mod+Shift+t`) |
 | `wl-mirror` | "Duplicate" in the display settings (`Mod+Shift+p`): a live copy of the laptop screen on the others |
 | `swaync` | Notification center daemon |
 | `libnotify` / `notify-send` | Popups for focus mode (DND), pomodoro phase changes and low battery |
@@ -139,6 +140,7 @@ ln -s ~/Documents/self/dotfiles/sway/scripts/powermenu.sh        ~/.config/sway/
 ln -s ~/Documents/self/dotfiles/sway/scripts/notify-osd.sh       ~/.config/sway/scripts/notify-osd.sh
 ln -s ~/Documents/self/dotfiles/sway/scripts/window-switcher.sh  ~/.config/sway/scripts/window-switcher.sh
 ln -s ~/Documents/self/dotfiles/sway/scripts/displays.py         ~/.config/sway/scripts/displays.py
+ln -s ~/Documents/self/dotfiles/sway/scripts/tablet.sh           ~/.config/sway/scripts/tablet.sh
 chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh ~/Documents/self/dotfiles/sway/scripts/*.py
 ```
 
@@ -249,6 +251,7 @@ Log out and select **Sway** from your display manager, or run `sway` from a TTY.
 | `Mod+n` | Toggle notification center (swaync) |
 | `Mod+Shift+n` | Toggle focus mode (mute all notifications / DND) |
 | `Mod+Shift+p` | Display settings: arrange screens, resolution, refresh rate, scale, orientation |
+| `Mod+Shift+t` | Tablet as a second screen over Wi-Fi, on/off (settings in `Mod+Shift+p`) |
 | `Mod+Shift+s` | Screenshot — select region → annotate (grim+slurp+swappy) |
 | `Mod+Escape` | Lock the screen |
 | `Mod+Shift+Delete` | Power menu (rofi) |
@@ -298,7 +301,8 @@ One cell is both the clock and a pomodoro timer.
   settings: work, short break and long break length, long break every N sessions,
   sound, and whether work starts by itself after a break. Settings are saved to
   `~/.config/waybar-pomodoro.conf` (outside the repo). It closes on Escape, a click
-  anywhere outside it, or another right-click
+  anywhere outside it, or another right-click. Like the volume menu it stays
+  running hidden (started from `sway/config`), so it opens instantly
 - **Middle-click** — pause / resume (does nothing with no timer, so it can't start one by accident)
 - **Scroll** — add / remove a minute on the current phase
 - Once started, the cell shows the remaining time: red during work, green on a
@@ -313,7 +317,7 @@ One cell is both the clock and a pomodoro timer.
 - **CPU** — usage and temperature in one cell (`12% 45°C`), like the GPU cell
   (`usage% VRAM temp`). The temperature is the CPU's own sensor (k10temp Tctl);
   the cell turns red at 80 °C. Hover: total usage, average clock, fans, per-core usage
-- **GPU** — click cycles which GPU the cell shows; hover lists every GPU
+- **GPU** — click cycles which GPU the cell shows (at once, from the last stats; fresh ones follow within 2 s); hover lists every GPU
 - **Fans** — both tooltips end with `Fans: X · Y RPM` (or `Fans: off`), from
   `waybar/scripts/fans.sh`. It reads the `lenovo_wmi_other` hwmon sensor; `yogafan`
   also exists on this Legion but always reads 0. The firmware runs both fans as a
@@ -411,6 +415,41 @@ and the settings window moves itself to screen 1 so the copy doesn't hide
 it. It adds a frame or two of delay, which is fine for slides and video, and
 anything moved onto the copied screen sits behind the copy.
 
+
+### Tablet as a Second Screen (`sway/scripts/tablet.sh`)
+
+An Android tablet as an extra screen over Wi-Fi. Turn it on and off with
+`Mod+Shift+t` or in the display settings (`Mod+Shift+p`, "Tablet screen"),
+which also show the address to connect to and set the password and quality.
+sway makes a virtual screen (labelled "Tablet") to the right of the others,
+and `wayvnc` streams just that screen, pointer included. Move windows and
+workspaces onto it like any monitor; drag it elsewhere in the display
+settings, which remember the spot. Turning it off removes the screen, and
+its windows move back to the laptop.
+
+On the tablet, use a VNC app such as AVNC (F-Droid or Play Store): add a
+server with the address and port shown in the display settings, username
+`tablet` and your password, and trust the laptop's certificate on the first
+connection. Set AVNC's gesture style to Touchscreen, so a tap or the pen
+clicks where it lands (no pen pressure).
+
+Quality keeps the same 1600×1068 layout (half a Xiaomi Pad 8's 3200×2136)
+at 1x, 1.5x or 2x the pixels: sharper, but more Wi-Fi and CPU. A password
+change restarts only the stream, so the screen and its windows stay; the
+tablet just connects again.
+
+The connection is encrypted (TLS, or RSA-AES), and wayvnc offers no way in
+without the password. The first use makes a random password and the keys in
+`~/.config/wayvnc/` (not in the repo); the quality goes to
+`~/.config/wayvnc/tablet`. Fedora's firewall blocks the port on Wi-Fi, so
+open it once:
+
+```bash
+sudo firewall-cmd --permanent --zone=public --add-port=5900/tcp
+sudo firewall-cmd --reload
+```
+
+Nothing listens on it while the tablet screen is off.
 ### Claude Code Notifications (`claude/hooks/claude-notify.sh`)
 Run by Claude Code's `Stop` and `Notification` hooks:
 - **Done** — `Claude · <project> · done in 1m 10s`, with your request and the

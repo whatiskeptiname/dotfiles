@@ -9,7 +9,7 @@
 #
 # Clicks (wired in waybar/config.jsonc):
 #   left    toggle the full date (running: in place of the countdown)
-#   right   open the panel (pomodoro-panel.py): start, controls, settings
+#   right   open the panel (pomodoro-panel.py, via `panel`): start, controls, settings
 #   middle  pause / resume (does nothing while idle; start from the panel)
 #   scroll  add / remove a minute on the current phase
 #
@@ -30,6 +30,17 @@ SIGNAL=9                                # must match "signal" in config.jsonc
 
 dir="${XDG_RUNTIME_DIR:-/tmp}"
 state="$dir/waybar-pomodoro"
+
+# Right-click: show or hide the panel. It stays running, hidden (sway starts
+# it with --daemon), so this only signals it; it starts it if it isn't running.
+if [ "$1" = panel ]; then
+    pid=$(cat "$dir/waybar-pomodoro-panel.pid" 2>/dev/null)
+    if [ -n "$pid" ] && grep -qs pomodoro-panel "/proc/$pid/cmdline"; then
+        kill -USR1 "$pid" && exit 0
+    fi
+    setsid -f "$(dirname "$(readlink -f "$0")")/pomodoro-panel.py" >/dev/null 2>&1
+    exit 0
+fi
 SOUNDS=/usr/share/sounds/freedesktop/stereo
 
 # Nerd Font glyphs.

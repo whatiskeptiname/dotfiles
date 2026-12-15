@@ -5,25 +5,38 @@ Shows the current timer with start/pause, skip and reset, plus the durations,
 which it saves to ~/.config/waybar-pomodoro.conf. All timer logic stays in
 pomodoro.sh; this only calls it (`info`, `toggle`, `skip`, `stop`).
 
-Running it while it's already open closes it, so right-click toggles it.
-It also closes on Escape or on any click outside it: the window is a
+It stays running, hidden, so a right-click shows it at once (starting Python
+and GTK takes ~0.4 s): sway starts it with --daemon, and `pomodoro.sh panel`
+sends SIGUSR1 to show or hide it (or starts it, shown, if it isn't running).
+It's drawn with GTK's cairo renderer, which maps in a few ms and keeps it off
+the GPUs.
+
+It hides on Escape or on any click outside it: the window is a
 transparent layer covering the whole output (bar included), with the panel
 drawn in it, so a click anywhere else lands on the window and closes it right
 away, like a popup menu. (Focus loss can't be used: sway hands an on-demand
 layer surface focus when it maps and takes it straight back.)
 """
 
+import fcntl
 import json
 import os
 import re
 import signal
 import subprocess
 import sys
+import time
 from ctypes import CDLL
 from pathlib import Path
 
+# A click that arrives while this is still starting (SIGUSR1's default is to
+# kill) is remembered and shown once the window exists.
+PENDING = []
+signal.signal(signal.SIGUSR1, lambda *_: PENDING.append(True))
+
 # gtk4-layer-shell has to be loaded before libwayland-client, i.e. before Gtk.
 CDLL("libgtk4-layer-shell.so.0")
+os.environ.setdefault("GSK_RENDERER", "cairo")
 
 import gi  # noqa: E402
 
@@ -40,7 +53,9 @@ COLORS = HERE.parent / "colors" / "colors.dark.css"
 RUNTIME_CONFIG = Path("/tmp/waybar-runtime.jsonc")  # written by burn-in.sh
 RUNTIME_CSS = Path("/tmp/waybar-runtime.css")
 CONF = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "waybar-pomodoro.conf"
-PIDFILE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "waybar-pomodoro-panel.pid"
+RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
+PIDFILE = RUNTIME / "waybar-pomodoro-panel.pid"
+LOCKFILE = RUNTIME / "waybar-pomodoro-panel.lock"
 
 # (key in pomodoro.sh / info, label, min, max, unit)
 SETTINGS = [
@@ -55,17 +70,14 @@ SWITCHES = [
 ]
 
 
-def toggle_existing():
-    """If a panel is already open, close it and report True."""
+def running_pid():
     try:
         pid = int(PIDFILE.read_text())
-        cmdline = Path(f"/proc/{pid}/cmdline").read_bytes()
+        if b"pomodoro-panel" in Path(f"/proc/{pid}/cmdline").read_bytes():
+            return pid
     except (OSError, ValueError):
-        return False
-    if b"pomodoro-panel" not in cmdline:
-        return False
-    os.kill(pid, signal.SIGTERM)
-    return True
+        pass
+    return None
 
 
 def sh(*args):
@@ -160,26 +172,15 @@ class Panel(Gtk.ApplicationWindow):
                   LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT):
             LayerShell.set_anchor(self, e, True)
         LayerShell.set_exclusive_zone(self, -1)
-        at_bottom, bar_height = bar_geometry()
 
-        provider = Gtk.CssProvider()
-        css = CSS
-        for name, value in palette().items():
-            css = css.replace("{" + name + "}", value)
-        provider.load_from_string(css)
+        self.provider = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_display(
-            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+            Gdk.Display.get_default(), self.provider, Gtk.STYLE_PROVIDER_PRIORITY_USER)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         box.add_css_class("panel")
         box.set_size_request(280, -1)
         box.set_halign(Gtk.Align.CENTER)
-        if at_bottom:
-            box.set_valign(Gtk.Align.END)
-            box.set_margin_bottom(bar_height + 6)
-        else:
-            box.set_valign(Gtk.Align.START)
-            box.set_margin_top(bar_height + 6)
         self.panel = box
         self.set_child(box)
 
@@ -235,12 +236,37 @@ class Panel(Gtk.ApplicationWindow):
         motion = Gtk.EventControllerMotion()
         self.entered = False
         motion.connect("enter", lambda *_: setattr(self, "entered", True))
-        motion.connect("leave", lambda *_: self.entered and self.close())
+        motion.connect("leave", lambda *_: self.entered and self.hide_panel())
         self.add_controller(motion)
-        self.connect("close-request", self.on_close)
+        self.connect("close-request", lambda *_: self.hide_panel() or True)
         # Keep the clock lifted while this is open (see bar_css.py).
         self.connect("map", lambda *_: hold_lifted("custom-pomodoro", "pomodoro-panel"))
         self.connect("unmap", lambda *_: hold_lifted(None, "pomodoro-panel"))
+        self.ticker = None
+
+    def toggle(self):
+        if self.get_visible():
+            self.hide_panel()
+        else:
+            self.show_panel()
+        return True  # keep the signal handler
+
+    def show_panel(self):
+        # burn-in.sh may have moved the bar and changed the accent since.
+        css = CSS
+        for name, value in palette().items():
+            css = css.replace("{" + name + "}", value)
+        self.provider.load_from_string(css)
+        at_bottom, bar_height = bar_geometry()
+        box = self.panel
+        if at_bottom:
+            box.set_valign(Gtk.Align.END)
+            box.set_margin_top(0)
+            box.set_margin_bottom(bar_height + 6)
+        else:
+            box.set_valign(Gtk.Align.START)
+            box.set_margin_bottom(0)
+            box.set_margin_top(bar_height + 6)
 
         info = self.refresh()
         self.loading = True
@@ -249,7 +275,19 @@ class Panel(Gtk.ApplicationWindow):
         for key, sw in self.switches.items():
             sw.set_active(bool(info.get(key, 0)))
         self.loading = False
-        GLib.timeout_add(1000, lambda: self.refresh() is not None)
+        # The countdown ticks only while it's shown.
+        if self.ticker is None:
+            self.ticker = GLib.timeout_add(1000, lambda: self.refresh() is not None)
+        self.entered = False
+        self.present()
+
+    def hide_panel(self):
+        for spin in self.spins.values():
+            spin.update()  # commit a half-typed value
+        if self.ticker is not None:
+            GLib.source_remove(self.ticker)
+            self.ticker = None
+        self.set_visible(False)
 
     def refresh(self):
         try:
@@ -297,36 +335,54 @@ class Panel(Gtk.ApplicationWindow):
         tmp.write_text("# Written by waybar/scripts/pomodoro-panel.py\n" + "\n".join(lines) + "\n")
         tmp.replace(CONF)
         self.refresh()  # idle countdown shows the new work length
-        subprocess.run(["pkill", "-RTMIN+9", "-x", "waybar"])
+        subprocess.Popen(["pkill", "-RTMIN+9", "-x", "waybar"])
 
     def on_key(self, _ctl, keyval, *_):
         if keyval == Gdk.KEY_Escape:
-            self.close()
+            self.hide_panel()
             return True
         return False
 
     def on_press(self, _gesture, _n, x, y):
         hit = self.pick(x, y, Gtk.PickFlags.DEFAULT)
         if hit is None or not (hit == self.panel or hit.is_ancestor(self.panel)):
-            self.close()
-
-    def on_close(self, *_):
-        for spin in self.spins.values():
-            spin.update()  # commit a half-typed value before closing
-        return False
+            self.hide_panel()
 
 def main():
-    if toggle_existing():
+    daemon = "--daemon" in sys.argv[1:]
+    # One copy only. If another holds the lock it's running or starting:
+    # wait for its pidfile (written once it can take signals), then signal it.
+    lock = open(LOCKFILE, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        if not daemon:
+            for _ in range(100):
+                pid = running_pid()
+                if pid:
+                    os.kill(pid, signal.SIGUSR1)
+                    break
+                time.sleep(0.02)
         return 0
-    PIDFILE.write_text(str(os.getpid()))
-    app = Gtk.Application(application_id=None)
-    app.connect("activate", lambda a: Panel(a).present())
+
     try:
         gi.require_version("GLibUnix", "2.0")
         from gi.repository import GLibUnix
         add_signal = GLibUnix.signal_add
     except (ImportError, ValueError):
         add_signal = GLib.unix_signal_add
+
+    app = Gtk.Application(application_id=None)
+
+    def activate(app):
+        app.hold()  # stay running while hidden
+        panel = Panel(app)
+        add_signal(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, panel.toggle)
+        PIDFILE.write_text(str(os.getpid()))  # now clicks can reach us
+        if not daemon or PENDING:
+            panel.show_panel()
+
+    app.connect("activate", activate)
     add_signal(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: app.quit() or False)
     try:
         return app.run([])

@@ -247,6 +247,9 @@ bindsym $mod+Shift+p exec $HOME/.config/sway/scripts/displays.py
 bindsym XF86Display exec $HOME/.config/sway/scripts/displays.py
 for_window [app_id="dotfiles.Displays"] floating enable
 
+# The tablet as a second screen over Wi-Fi (VNC), on or off
+bindsym $mod+Shift+t exec $HOME/.config/sway/scripts/tablet.sh
+
 # Lock the screen
 bindsym $mod+Escape exec $HOME/.config/sway/scripts/lock.sh
 
@@ -266,6 +269,8 @@ exec $HOME/.config/sway/scripts/battery-alert.sh
 # The bar's output/mic menus and brightness slider (click the volume, mic or
 # brightness icon), kept running so they open instantly.
 exec $HOME/.config/waybar/scripts/bar-menu.py --daemon
+# The pomodoro panel (right-click the clock), kept running for the same reason.
+exec $HOME/.config/waybar/scripts/pomodoro-panel.py --daemon
 # Keeps "Show only on ..." as screens are plugged in or out and offers the
 # display settings when a new one is connected.
 exec $HOME/.config/sway/scripts/displays.py --watch

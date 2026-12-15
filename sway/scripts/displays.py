@@ -34,6 +34,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -47,6 +48,12 @@ COLORS = HERE.parent.parent / "waybar/colors/colors.dark.css"
 RUNTIME_CSS = Path("/tmp/waybar-runtime.css")  # burn-in.sh's accent
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
 APP_ID = "dotfiles.Displays"
+TABLET = HERE / "tablet.sh"
+WAYVNC = Path.home() / ".config/wayvnc"  # tablet.sh's keys, password, quality
+# Tablet quality: the same 1600×1068 layout at more pixels (Xiaomi Pad 8: 3200×2136).
+QUALITIES = [("1600x1068", 1, "Fast · 1600 × 1068"),
+             ("2400x1602", 1.5, "Balanced · 2400 × 1602"),
+             ("3200x2136", 2, "Sharp · 3200 × 2136")]
 KEEP_SECONDS = 15
 
 SCALES = [1, 1.25, 1.5, 1.75, 2, 2.5, 3]
@@ -100,6 +107,10 @@ def entries():
     # Two of the same monitor without serial numbers can't be told apart by
     # make/model/serial: those go by their port name instead.
     names = [ident(o) for o in raw]
+    try:  # the tablet's virtual screen (tablet.sh)
+        tablet = (RUNTIME / "tablet-output").read_text().strip()
+    except OSError:
+        tablet = None
     for o in raw:
         key = ident(o) if names.count(ident(o)) == 1 else o["name"]
         modes = sorted({(m["width"], m["height"], m["refresh"]) for m in o.get("modes", [])},
@@ -110,6 +121,7 @@ def entries():
             "id": key, "name": o["name"], "active": o["active"],
             "internal": is_internal(o["name"]), "modes": modes,
             "label": "Built-in display" if is_internal(o["name"])
+                     else "Tablet" if o["name"] == tablet
                      else " ".join(p for p in (o["make"], o["model"]) if p and p != "Unknown") or o["name"],
             "vrr": None, "hdr": None,
         }
@@ -338,8 +350,12 @@ def watch():
         enforce(screens)
         sync_mirrors(screens)
         now = {e["id"] for e in screens}
+        try:  # the tablet's virtual screen (tablet.sh) has its own notification
+            tablet = (RUNTIME / "tablet-output").read_text().strip()
+        except OSError:
+            tablet = None
         for e in screens:
-            if e["id"] not in known and not e["internal"]:
+            if e["id"] not in known and not e["internal"] and e["name"] != tablet:
                 threading.Thread(target=offer, args=(e,), daemon=True).start()
         known = now
 
@@ -347,6 +363,63 @@ def watch():
 if "--watch" in sys.argv:
     watch()
     sys.exit()
+
+
+# ── tablet screen (tablet.sh) ─────────────────────────────────────────────
+
+def tablet_output():
+    """The tablet's virtual screen while its stream runs, else None."""
+    try:
+        pid = int((RUNTIME / "tablet-wayvnc.pid").read_text())
+        if Path(f"/proc/{pid}").exists():
+            return (RUNTIME / "tablet-output").read_text().strip() or None
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def tablet_password():
+    try:
+        for line in (WAYVNC / "config").read_text().splitlines():
+            if line.startswith("password="):
+                return line[len("password="):]
+    except OSError:
+        pass
+    return ""
+
+
+def set_tablet_password(password):
+    subprocess.run([str(TABLET), "setup"], timeout=30)  # keys and config on first use
+    config = WAYVNC / "config"
+    lines = [f"password={password}" if line.startswith("password=") else line
+             for line in config.read_text().splitlines()]
+    tmp = config.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    tmp.replace(config)
+
+
+def tablet_quality():
+    values = {}
+    try:
+        for line in (WAYVNC / "tablet").read_text().splitlines():
+            key, _, value = line.partition("=")
+            values[key.strip()] = value.strip()
+    except OSError:
+        pass
+    mode = values.get("MODE", QUALITIES[0][0])
+    return next((i for i, q in enumerate(QUALITIES) if q[0] == mode), 0)
+
+
+def local_address():
+    """This laptop's address on the network (no packet is sent)."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("1.1.1.1", 9))
+            return s.getsockname()[0]
+    except OSError:
+        return "this laptop's address"
 
 
 # ── window ────────────────────────────────────────────────────────────────
@@ -487,6 +560,10 @@ class Window(Gtk.ApplicationWindow):
         box.append(Gtk.Separator())
         self.settings = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         box.append(self.settings)
+        box.append(Gtk.Separator())
+        self.tablet = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.append(self.tablet)
+        self.build_tablet()
 
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", self.on_key)
@@ -509,6 +586,7 @@ class Window(Gtk.ApplicationWindow):
             self.stop_countdown()  # plugged/unplugged: start over from what's there
             self.confirmed = copy.deepcopy((fresh, self.duplicate))
         self.screens = fresh
+        self.update_tablet()  # Mod+Shift+t may have turned it on or off
         if self.current() is None:
             self.selected = next((e["id"] for e in fresh if e["active"]), fresh[0]["id"] if fresh else None)
         self.rebuild()
@@ -689,16 +767,100 @@ class Window(Gtk.ApplicationWindow):
                    and callback(d.get_selected()))
         return dd
 
-    def add_row(self, label, widget, hint=None):
+    def add_row(self, label, widget, hint=None, into=None):
         row = Gtk.Box(spacing=12)
         text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
         text.append(Gtk.Label(label=label, xalign=0, css_classes=["row-label"]))
         if hint:
             text.append(Gtk.Label(label=hint, xalign=0, css_classes=["hint"]))
         row.append(text)
-        widget.set_size_request(240 if isinstance(widget, Gtk.DropDown) else -1, -1)
+        if isinstance(widget, Gtk.DropDown):
+            widget.set_size_request(240, -1)
         row.append(widget)
-        self.settings.append(row)
+        (into or self.settings).append(row)
+
+    # ── tablet screen ──
+    def build_tablet(self):
+        t = self.tablet
+        t.append(Gtk.Label(label="Tablet screen", xalign=0, css_classes=["section"]))
+        t.append(Gtk.Label(label="An Android tablet as an extra screen over Wi-Fi, through a VNC "
+                                 "app such as AVNC. Mod+Shift+t also turns it on and off.",
+                           xalign=0, wrap=True, css_classes=["hint"]))
+        self.tablet_syncing = False
+        self.tablet_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.tablet_switch.connect("notify::active", self.on_tablet_switch)
+        self.add_row("Use the tablet as a screen", self.tablet_switch, into=t)
+
+        self.tablet_address = Gtk.Label(selectable=True, xalign=1)
+        self.add_row("Connect with", self.tablet_address, "Address, port and username in AVNC", into=t)
+
+        entry = Gtk.Box(spacing=6)
+        self.tablet_password = Gtk.PasswordEntry(show_peek_icon=True, hexpand=True,
+                                                 placeholder_text="Choose a password")
+        self.tablet_password.set_text(tablet_password())
+        self.tablet_password.connect("activate", lambda *_: self.save_tablet_password())
+        save = Gtk.Button(label="Save")
+        save.connect("clicked", lambda *_: self.save_tablet_password())
+        entry.append(self.tablet_password)
+        entry.append(save)
+        entry.set_size_request(240, -1)
+        self.add_row("Password", entry, "At least 6 characters. The eye shows it", into=t)
+        self.tablet_message = Gtk.Label(xalign=0, wrap=True, css_classes=["hint"], visible=False)
+        t.append(self.tablet_message)
+
+        quality = Gtk.DropDown.new_from_strings([label for _, _, label in QUALITIES])
+        quality.set_selected(tablet_quality())
+        quality.connect("notify::selected", lambda d, _: self.set_tablet_quality(d.get_selected()))
+        self.add_row("Quality", quality,
+                     "The same layout with more pixels: sharper, but more Wi-Fi and CPU", into=t)
+        self.update_tablet()
+
+    def update_tablet(self):
+        on = tablet_output() is not None
+        self.tablet_syncing = True
+        self.tablet_switch.set_active(on)
+        self.tablet_syncing = False
+        self.tablet_switch.set_sensitive(True)
+        self.tablet_address.set_text(f"{local_address()} : 5900   user tablet")
+
+    def on_tablet_switch(self, switch, _param):
+        if self.tablet_syncing:
+            return
+        switch.set_sensitive(False)  # until tablet.sh is done
+        proc = Gio.Subprocess.new([str(TABLET), "on" if switch.get_active() else "off"],
+                                  Gio.SubprocessFlags.NONE)
+        proc.wait_async(None, lambda p, r: (p.wait_finish(r), self.update_tablet()))
+
+    def show_tablet_message(self, text, error=False):
+        self.tablet_message.set_text(text)
+        self.tablet_message.set_css_classes(["error"] if error else ["hint"])
+        self.tablet_message.set_visible(True)
+
+    def save_tablet_password(self):
+        password = self.tablet_password.get_text()
+        if len(password) < 6:
+            self.show_tablet_message("The password needs at least 6 characters.", error=True)
+            return
+        if password != password.strip() or "\n" in password:
+            self.show_tablet_message("No spaces at the start or end, please.", error=True)
+            return
+        set_tablet_password(password)
+        if tablet_output():
+            # A new stream with the new password; the screen and its windows stay.
+            Gio.Subprocess.new([str(TABLET), "restart"], Gio.SubprocessFlags.NONE)
+            self.show_tablet_message("Saved. Connect the tablet again with the new password.")
+        else:
+            self.show_tablet_message("Saved.")
+
+    def set_tablet_quality(self, index):
+        mode, scale, _ = QUALITIES[index]
+        WAYVNC.mkdir(mode=0o700, exist_ok=True)
+        (WAYVNC / "tablet").write_text(
+            "# Written by sway/scripts/displays.py: the tablet screen's quality\n"
+            f"MODE={mode}\nSCALE={scale:g}\n")
+        name = tablet_output()
+        if name:  # on now: change it in place (the stream follows the new size)
+            run([f'output "{name}" mode --custom {mode}@60Hz scale {scale:g}'])
 
     # Settings change on idle: rebuilding the page from inside a dropdown's
     # or switch's own signal would pull it out from under GTK.
@@ -885,6 +1047,22 @@ class App(Gtk.Application):
         if self.window is None:
             self.window = Window(self)
         self.window.present()
+        # Bring it to the screen in use (Mod+Shift+p again finds it there),
+        # but never the tablet's: that one may not be watched (or connected).
+        outputs = [o for o in swaymsg("-t", "get_outputs") if o.get("active")]
+        tablet = tablet_output()
+        target = next((o["name"] for o in outputs if o.get("focused") and o["name"] != tablet), None) \
+            or next((o["name"] for o in outputs if o["name"] != tablet), None)
+        if not target:
+            return
+        tries = [20]
+
+        def move():  # a new window reaches sway a moment after present()
+            errors = run([f'[app_id="{APP_ID}"] move container to output "{target}"',
+                          f'[app_id="{APP_ID}"] focus'])
+            tries[0] -= 1
+            return bool(errors) and tries[0] > 0
+        GLib.timeout_add(50, move)
 
 
 if __name__ == "__main__":

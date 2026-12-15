@@ -2,6 +2,28 @@
 
 state_file="${XDG_RUNTIME_DIR:-/tmp}/waybar-gpu-index"
 name_cache="${XDG_RUNTIME_DIR:-/tmp}/waybar-gpu-names"   # pci slot|name lines
+cache="${XDG_RUNTIME_DIR:-/tmp}/waybar-gpu-stats"         # last run's stats
+
+# On-click: show the next GPU at once. Collecting stats takes ~0.1 s
+# (nvidia-smi), so the click doesn't: it moves the index and marks the last
+# stats for reuse, and the redraw it asks waybar for shows those. The next
+# regular update (every 2 s) collects fresh ones.
+if [ "$1" = next ] && [ -f "$cache" ]; then
+    . "$cache"
+    if [ "${#gpus[@]}" -gt 0 ]; then
+        idx=$(cat "$state_file" 2>/dev/null)
+        [[ "$idx" =~ ^[0-9]+$ ]] || idx=0
+        echo $(( (idx + 1) % ${#gpus[@]} )) > "$state_file"
+        : > "$cache.reuse"
+        pkill -RTMIN+8 -x waybar
+        exit 0
+    fi
+fi
+from_cache=
+if [ -f "$cache.reuse" ]; then
+    rm -f "$cache.reuse"
+    . "$cache" && [ "${#gpus[@]}" -gt 0 ] && from_cache=1
+fi
 
 # This runs every 2 s, so it must not wake a sleeping GPU: reading a PCI
 # device's config space (lspci, nvidia-smi) powers it up, and polling would
@@ -27,6 +49,7 @@ done
 ICON_INTEGRATED=$'\U000f0328'  # md-layers
 ICON_DEDICATED=$'\U000f0fb2'   # md-expansion_card_variant
 
+if [ -z "$from_cache" ]; then
 # Detect which DRM card sway is using
 active_card_path=""
 active_vendor=""
@@ -53,6 +76,7 @@ if [ -z "$active_vendor" ]; then
     done
 fi
 [ -z "$active_vendor" ] && command -v nvidia-smi &>/dev/null && active_vendor="nvidia"
+fi
 
 # --- stat collectors ---
 
@@ -122,6 +146,7 @@ tooltip_section() {
 
 # --- enumerate all GPUs (active first, then dedicated/other) ---
 
+if [ -z "$from_cache" ]; then
 gpus=()
 labels=()
 kinds=()
@@ -149,6 +174,8 @@ for f in /sys/class/drm/card*/device/gpu_busy_percent; do
     stats=$(amd_stats "$card_path")
     [ -n "$stats" ] && { gpus+=("$stats"); labels+=("dedicated"); kinds+=("$(gpu_kind "amd" "$card_path")"); }
 done
+declare -p gpus labels kinds > "$cache.tmp" 2>/dev/null && mv "$cache.tmp" "$cache"
+fi
 
 count=${#gpus[@]}
 
