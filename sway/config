@@ -218,7 +218,10 @@ bindsym $mod+r mode "resize"
 
 # XDG portal environment (needed for screen sharing on Wayland)
 exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=sway QT_QPA_PLATFORMTHEME=gtk3
-exec systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP SWAYSOCK
+# Thunar runs in the background: Mod+o windows open from it at once, and it
+# answers "Show in folder" (VS Code's Reveal in File Explorer). It starts
+# after the import so it gets WAYLAND_DISPLAY and can open windows.
+exec sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP SWAYSOCK; systemctl --user start thunar.service'
 exec systemctl --user start sway-session.target
 
 # Media keys
@@ -236,7 +239,7 @@ bindsym $mod+Shift+s exec sh -c 'grim -g "$(slurp)" /tmp/screenshot.png && swapp
 # App shortcuts
 bindsym $mod+c exec google-chrome
 bindsym $mod+p exec code
-bindsym $mod+o exec sh -c 'pkill -x thunar; sleep 0.1; thunar'
+bindsym $mod+o exec thunar
 
 # Display settings: arrange screens and set resolution, refresh rate, scale
 # and orientation (Win+P on Windows; also in the brightness menu)
