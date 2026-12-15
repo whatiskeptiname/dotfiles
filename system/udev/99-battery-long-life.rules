@@ -1,0 +1,5 @@
+# Keep the battery's charge limit at 80% (Lenovo "Long_Life" charge type).
+# The battery firmware switches back to "Fast" (charge to 100%) after a full
+# drain, so this sets it again at boot and on every battery change event
+# (they come as the charge level moves), whenever it isn't Long_Life.
+ACTION=="add|change", SUBSYSTEM=="power_supply", KERNEL=="BAT0", ATTR{charge_types}=="*", RUN+="/bin/sh -c 'grep -q \"\\[Long_Life\\]\" /sys/class/power_supply/BAT0/charge_types || echo Long_Life > /sys/class/power_supply/BAT0/charge_types'"

@@ -340,6 +340,17 @@ connected or removed. Started once per session from `sway/config`.
   click doesn't show the remaining time. After that, clicks toggle it as usual
 - Started once per session from `sway/config`
 
+### 80% Charge Limit (`system/udev/99-battery-long-life.rules`)
+The battery stops charging at about 80%, which keeps it healthier when the
+laptop lives on the charger. It uses the Lenovo battery's `Long_Life` charge type
+(`/sys/class/power_supply/BAT0/charge_types`). The firmware drops back to `Fast`,
+charging to 100%, after a full drain. The udev rule sets `Long_Life` again at boot
+and on any battery event while it isn't set. Copy it, since udev runs as root:
+```bash
+sudo cp ~/Documents/self/dotfiles/system/udev/99-battery-long-life.rules /etc/udev/rules.d/
+sudo udevadm control --reload && sudo udevadm trigger -s power_supply -c change
+```
+
 ### Sharing Computer Audio in Calls (`waybar/scripts/share-audio.sh`)
 Screen sharing on sway carries video only (xdg-desktop-portal-wlr has no
 audio), so Teams, Meet, Messenger and the like can't send your computer's
