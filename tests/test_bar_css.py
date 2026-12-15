@@ -61,3 +61,16 @@ def test_theme_colors_against_dry_run(tmp_path):
         "clock": re.search(r"^#custom-pomodoro \{ color: (#\w{6}); \}$", css, re.M).group(1),
     }
     assert bar_css.theme_colors(css) == want
+
+
+def test_controls_on_right_when_their_pill_is_on_the_right():
+    # bar-menu.py opens the sound/brightness menu under the controls pill.
+    config = {"modules-left": ["group/pill-ws", "group/pill-system"],
+              "modules-right": ["group/pill-media", "group/pill-controls", "group/pill-tray"]}
+    assert bar_css.controls_on_right(config) is True
+
+
+def test_controls_on_left_when_sides_are_flipped():
+    config = {"modules-left": ["group/pill-tray", "group/pill-controls", "group/pill-media"],
+              "modules-right": ["group/pill-system", "group/pill-ws"]}
+    assert bar_css.controls_on_right(config) is False

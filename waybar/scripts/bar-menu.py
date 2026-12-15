@@ -56,7 +56,7 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as LayerShell  # noqa: E402
 
-from bar_css import hold_lifted, theme_colors  # noqa: E402  (next to this script)
+from bar_css import controls_on_right, hold_lifted, theme_colors  # noqa: E402  (next to this script)
 
 HERE = Path(__file__).resolve().parent
 COLORS = HERE.parent / "colors" / "colors.dark.css"
@@ -412,8 +412,7 @@ class Panel(Gtk.ApplicationWindow):
         # Near the end of the bar that holds these icons. (Not under the
         # pointer: sway doesn't report it until it moves, and moving the menu
         # then would make it jump as you reach for it.)
-        right = "pulseaudio" in str(config.get("modules-right", ""))
-        box.set_halign(Gtk.Align.END if right else Gtk.Align.START)
+        box.set_halign(Gtk.Align.END if controls_on_right(config) else Gtk.Align.START)
         box.set_margin_start(SIDE_MARGIN)
         box.set_margin_end(SIDE_MARGIN)
         hold_lifted(CELLS[direction], "bar-menu")

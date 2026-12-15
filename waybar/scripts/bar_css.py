@@ -56,6 +56,12 @@ def focused_output():
         return None
 
 
+def controls_on_right(config):
+    """Whether the controls pill (volume, mic, brightness) is on the right
+    of the bar, in the config burn-in.sh generated (it flips per boot)."""
+    return "group/pill-controls" in config.get("modules-right", [])
+
+
 def hold_rule(selector, owner):
     """The rule holding a cell where hover puts it (style.css: rest 4px/4px,
     hover 2px/6px, with the hover highlight), tagged with its owner."""

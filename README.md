@@ -182,12 +182,16 @@ ln -s ~/Documents/self/dotfiles/rofi/config.rasi    ~/.config/rofi/config.rasi
 ln -s ~/Documents/self/dotfiles/rofi/spotlight.rasi ~/.config/rofi/spotlight.rasi
 mkdir -p ~/.config/swaync
 ln -s ~/Documents/self/dotfiles/swaync/config.json  ~/.config/swaync/config.json
+ln -s /tmp/swaync-runtime.css                       ~/.config/swaync/style.css
 ```
 
 Their colours follow the bar's, which change every boot: `burn-in.sh` writes
 them to `~/.cache/ui-theme.rasi` for rofi, and builds swaync's stylesheet
-(`/tmp/swaync-runtime.css`, from `swaync/style.css`) before starting swaync
-itself, so `sway/config` doesn't start swaync.
+(`/tmp/swaync-runtime.css`, from `swaync/style.css`; the `style.css` link
+above points at it). swaync is started on demand through D-Bus, or by
+`burn-in.sh` (`sway/scripts/swaync-start.sh`) if nothing has started it yet;
+on later reloads it only reloads its stylesheet, so notifications are kept.
+`sway/config` doesn't start swaync.
 
 ### 6. Symlink starship config
 

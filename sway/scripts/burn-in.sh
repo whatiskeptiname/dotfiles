@@ -240,15 +240,5 @@ pkill -x cava
 pkill -x waybar
 waybar -c "$WAYBAR_RUNTIME" -s "$WAYBAR_CSS_RUNTIME" &
 
-# ── 7. Restart the notification daemon with this boot's colours ─────────
-# (The old one must be gone first: it holds the notification D-Bus name.)
-swaync_pids() {
-    local p
-    for p in /proc/[0-9]*; do
-        [[ $(cat "$p/comm" 2>/dev/null) == swaync ]] && echo "${p#/proc/}"
-    done
-}
-old=$(swaync_pids)
-[[ -n $old ]] && kill $old 2>/dev/null
-for _ in $(seq 20); do [[ -z $(swaync_pids) ]] && break; sleep 0.1; done
-swaync -c "$HOME/.config/swaync/config.json" -s "$SWAYNC_CSS_RUNTIME" &
+# ── 7. Notification daemon in this boot's colours ────────────────────────
+"$REPO/sway/scripts/swaync-start.sh"
