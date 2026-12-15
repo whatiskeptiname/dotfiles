@@ -56,11 +56,14 @@ emit() {
                    elif $port == "analog-input-mic" then "headset"
                    else "laptop" end ) as $kind
             | ($s.volume | to_entries[0].value.value_percent // "?") as $vol
-            # Like the volume cell: the level after the icon, icon only when
-            # muted, greyed out (style.css) when muted or at 0%.
+            # Like the volume cell: the level after the icon, greyed out
+            # (style.css) when muted or at 0%.
             # The icon in the bar colour for things you click (from burn-in.sh).
-            | { text: ("<span color=\"\($click)\">" + cell($s.mute; badges[$kind]) + "</span>"
-                       + (if $s.mute then "" else " \($vol)" end)),
+            # The level stays while muted (greyed, like the volume cell), padded
+            # to a fixed width (see fig.sh); the icon font gives every glyph
+            # the same width. So muting leaves the cell its size.
+            | { text: ("<span color=\"\($click)\" font_family=\"CaskaydiaCove Nerd Font\">" + cell($s.mute; badges[$kind]) + "</span>"
+                       + " " + ("\u2007" * (4 - ($vol | length))) + $vol),
                 alt: $kind,
                 class: (if $s.mute then "muted" elif $vol == "0%" then "zero" else $kind end),
                 tooltip: "\($s.description | gsub("&"; "&amp;") | gsub("<"; "&lt;"))\n\(if $s.mute then "Muted" else "Mic: \($vol)" end)" }

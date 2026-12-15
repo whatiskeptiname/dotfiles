@@ -7,10 +7,14 @@
 @define-color hairline  rgba(255, 255, 255, 0.10);
 @define-color hover-bg  rgba(255, 255, 255, 0.12);
 
-/* Adwaita Sans for text; the Nerd Font fills in the icons. */
+/* Adwaita Sans for text; the Nerd Font fills in the icons. Tabular
+   figures: every digit the same width, so with values padded to a fixed
+   number of places (scripts/fig.sh, config.jsonc) cells keep their size
+   as the numbers change. */
 * {
     font-family: 'Adwaita Sans', 'CaskaydiaCove Nerd Font Propo';
     font-size: 13px;
+    font-feature-settings: "tnum";
     border: none;
     border-radius: 0;
     min-height: 0;
@@ -312,4 +316,10 @@ trough highlight {
     border-radius: 8px;
     background-color: @text;
     background-image: none;
+}
+
+/* The song title scrolls a fixed number of characters at a time (and is
+   padded to that many), so in a monospace font it stays one width. */
+#custom-mpris-now {
+    font-family: 'CaskaydiaCove Nerd Font Mono';
 }

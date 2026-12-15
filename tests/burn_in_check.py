@@ -132,7 +132,7 @@ def check_two_colours(run):
     raw = (run.path / "waybar-runtime.jsonc").read_text()
     assert "@LOOK@" not in raw and "@CLICK@" not in raw, "placeholders left in config"
     assert f"<span color='{look}'>" in run.config["memory"]["format"], "memory icon not in look colour"
-    assert f"<span color='{click}'>" in run.config["pulseaudio"]["format"], "volume icon not in click colour"
+    assert f"<span color='{click}'" in run.config["pulseaudio"]["format"], "volume icon not in click colour"
 
 
 def check_muted_is_greyed_by_opacity(run):
@@ -147,6 +147,34 @@ def check_font(run):
     assert m, "no * rule"
     assert "font-family: 'Adwaita Sans', 'CaskaydiaCove Nerd Font Propo';" in m.group(1), m.group(1)
     assert "font-size: 13px;" in m.group(1), m.group(1)
+
+
+FIG = "\u2007"  # figure space: a blank exactly one (tabular) digit wide
+
+# Values that change and must not resize their cell: the format key and the
+# padded placeholder each must use.
+FIXED_WIDTH = {
+    ("memory", "format"): "{used:" + FIG + ">4.1f}G",
+    ("disk", "format"): "{specific_free:" + FIG + ">5.1f}G",
+    ("battery", "format"): "{capacity:" + FIG + ">3}%",
+    ("battery", "format-plugged"): "{capacity:" + FIG + ">3}%",
+    ("backlight", "format"): "{percent:" + FIG + ">3}%",
+    ("pulseaudio", "format"): "{volume:" + FIG + ">3}%",
+    ("pulseaudio", "format-bluetooth"): "{volume:" + FIG + ">3}%",
+}
+
+
+def check_numbers_keep_their_width(run):
+    m = re.search(r"^\* \{([^}]*)\}", run.css, re.M)
+    assert m and 'font-feature-settings: "tnum";' in m.group(1), "digits not tabular (tnum)"
+    for (module, key), want in FIXED_WIDTH.items():
+        fmt = run.config[module][key]
+        assert want in fmt, f"{module} {key} not padded to a fixed width: {fmt!r}"
+    assert run.config["disk"].get("unit") == "GB", "disk needs a fixed unit for specific_free"
+    # The scrolling song title: same number of characters each step, so a
+    # monospace font keeps it one width.
+    m = re.search(r"#custom-mpris-now \{([^}]*)\}", run.css)
+    assert m and "CaskaydiaCove Nerd Font Mono" in m.group(1), "song title not monospace"
 
 
 def check_focused_workspace_tint(run):
@@ -183,7 +211,7 @@ PER_RUN = [check_every_module_once, check_position, check_clock_colour_line,
            check_pill_groups, check_bar_geometry, check_sides,
            check_no_underlines, check_pill_margin_follows_position, check_click_jump_peaks_at_the_top,
            check_two_colours, check_muted_is_greyed_by_opacity, check_font, check_focused_workspace_tint,
-           check_launcher_theme, check_notification_theme]
+           check_launcher_theme, check_notification_theme, check_numbers_keep_their_width]
 ACROSS_RUNS = [check_both_sides_occur, check_system_order_varies]
 
 

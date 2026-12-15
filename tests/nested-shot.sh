@@ -26,6 +26,10 @@ cleanup() {
         [[ ${p#/proc/} == "$$" ]] && continue
         if { tr '\0' '\n' < "$p/environ"; } 2>/dev/null | grep -qx "XDG_RUNTIME_DIR=$rt"; then
             kill "${p#/proc/}" 2>/dev/null
+        # sway itself has cap_sys_nice, which hides its environment; its
+        # command line (this run's config) still identifies it.
+        elif [[ $(tr '\0' ' ' < "$p/cmdline" 2>/dev/null) == "sway -c $rt/sway.cfg " ]]; then
+            kill "${p#/proc/}" 2>/dev/null
         fi
     done
     sleep 0.5

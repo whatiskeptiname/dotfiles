@@ -38,7 +38,10 @@ while true; do
     fi
 
     if [ "${#text}" -le "$WIDTH" ]; then
+        # Padded to WIDTH, so a short title takes the same room (the cell's
+        # font is monospace).
         window="$text"
+        while (( ${#window} < WIDTH )); do window+=" "; done
     else
         loop="${text}${SEP}"
         doubled="${loop}${loop}"

@@ -119,13 +119,14 @@
     },
 
     "memory": {
-        "format": "<span color='@LOOK@'></span> {used:.1f}G",
+        "format": "<span color='@LOOK@'></span> {used:\u2007>4.1f}G",
         "tooltip-format": "{used:.1f}G used of {total:.1f}G ({percentage}%)",
         "interval": 1
     },
 
     "disk": {
-        "format": "<span color='@LOOK@'>󰋊</span> {free}",
+        "format": "<span color='@LOOK@'>󰋊</span> {specific_free:\u2007>5.1f}G",
+        "unit": "GB",
         "tooltip-format": "{free} free of {total} ({percentage_free}%)",
         "path": "/"
     },
@@ -144,12 +145,12 @@
         // which undoes the time toggle that click made.
         // No format-charging/-discharging on purpose: a status format would
         // override format-alt and break the toggle.
-        "format": "<span color='@LOOK@'>{icon}</span> {capacity}%",
-        "format-alt": "<span color='@LOOK@'>{icon}</span> {capacity}% {time}",
-        "format-not-charging": "<span color='@LOOK@'>{icon}</span> {capacity}%",
-        "format-plugged": "<span color='@LOOK@'>{icon}</span> {capacity}%",
-        "format-full": "<span color='@LOOK@'>{icon}</span> {capacity}%",
-        "format-unknown": "<span color='@LOOK@'>{icon}</span> {capacity}%",
+        "format": "<span color='@LOOK@' font_family='CaskaydiaCove Nerd Font'>{icon}</span> {capacity:\u2007>3}%",
+        "format-alt": "<span color='@LOOK@' font_family='CaskaydiaCove Nerd Font'>{icon}</span> {capacity:\u2007>3}% {time}",
+        "format-not-charging": "<span color='@LOOK@' font_family='CaskaydiaCove Nerd Font'>{icon}</span> {capacity:\u2007>3}%",
+        "format-plugged": "<span color='@LOOK@' font_family='CaskaydiaCove Nerd Font'>{icon}</span> {capacity:\u2007>3}%",
+        "format-full": "<span color='@LOOK@' font_family='CaskaydiaCove Nerd Font'>{icon}</span> {capacity:\u2007>3}%",
+        "format-unknown": "<span color='@LOOK@' font_family='CaskaydiaCove Nerd Font'>{icon}</span> {capacity:\u2007>3}%",
         "format-time": "{H}∶{M:02}",
         "on-click": "~/.config/waybar/scripts/click.sh battery ~/.config/waybar/scripts/battery-pulse.sh off",
         "tooltip-format":              "On battery · drawing {power:.1f} W · {capacity}%\n{time} left\nHealth {health}% · {cycles} cycles",
@@ -170,7 +171,7 @@
 
     "backlight": {
         "device": "amdgpu_bl2",
-        "format": "<span color='@CLICK@'>{icon}</span> {percent}%",
+        "format": "<span color='@CLICK@'>{icon}</span> {percent:\u2007>3}%",
         "format-icons": ["󰃞", "󰃟", "󰃠"],
         // Click: a brightness slider (scripts/bar-menu.sh).
         "on-click": "~/.config/waybar/scripts/click.sh backlight ~/.config/waybar/scripts/bar-menu.sh light",
@@ -185,13 +186,13 @@
         // outputs add a Bluetooth mark after the icon. The mic cell
         // (scripts/mic.sh) is always a mic with a small device badge, so the
         // two cells never look alike.
-        "format": "<span color='@CLICK@'>{icon}</span> {volume}%",
-        "format-muted": "<span color='@CLICK@'>{icon}</span>",
+        "format": "<span color='@CLICK@' font_family='CaskaydiaCove Nerd Font'>{icon}</span> {volume:\u2007>3}%",
+        "format-muted": "<span color='@CLICK@' font_family='CaskaydiaCove Nerd Font'>{icon}</span> {volume:\u2007>3}%",
         // At 0% (not muted) the cell gets the "zero" class: style.css greys
         // it out like muted, keeping the device icon and "0%".
         "states": { "audible": 1, "zero": 0 },
-        "format-bluetooth": "<span color='@CLICK@'>{icon}󰂯</span> {volume}%",
-        "format-bluetooth-muted": "<span color='@CLICK@'>{icon}󰂯</span>",
+        "format-bluetooth": "<span color='@CLICK@' font_family='CaskaydiaCove Nerd Font'>{icon}󰂯</span> {volume:\u2007>3}%",
+        "format-bluetooth-muted": "<span color='@CLICK@' font_family='CaskaydiaCove Nerd Font'>{icon}󰂯</span> {volume:\u2007>3}%",
         "format-icons": {
             // Outputs that misreport what they are, by exact sink name
             // (pactl get-default-sink); these keys win over the generic ones.
