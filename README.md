@@ -38,6 +38,7 @@ Sway + Waybar setup on Fedora (Wayland). Includes a legacy i3 + polybar config i
 | `brightnessctl` | Brightness control |
 | `swayosd` | On-screen display for volume/brightness/mic |
 | `wayvnc` | Streams the tablet's virtual screen (display settings → Tablet screen) |
+| `android-tools` / `adb` | The tablet screen over a USB cable (`adb reverse`) |
 | `wl-mirror` | "Duplicate" in the display settings (`Mod+Shift+p`): a live copy of the laptop screen on the others |
 | `swaync` | Notification center daemon |
 | `libnotify` / `notify-send` | Popups for focus mode (DND), pomodoro phase changes and low battery |
@@ -273,7 +274,7 @@ Lock · Shutdown · Reboot · Suspend · Exit Sway
 
 ### OLED Burn-in Prevention (`sway/scripts/burn-in.sh`)
 Runs on every sway start/reload and randomizes:
-- **Wallpaper** — picks randomly from `wallpapers/`
+- **Wallpaper** — picks randomly from `wallpapers/` (the openly licensed ones from KDE and GNOME are credited in `wallpapers/CREDITS.md`)
 - **Waybar position** — top or bottom
 - **Module layout** — the clock (with the pomodoro timer) always sits alone in the
   center (pixel-centered on the bar); read-only sensors (cpu, memory, gpu, disk, battery) group
@@ -394,7 +395,10 @@ Every change, moving a screen included, applies at once and asks "Keep these
 display settings?". Unless you keep it within 7 seconds, or if the window
 closes first, it goes back. Further changes in the meantime restart the 7
 seconds, and going back undoes all of them, to the settings you last kept.
-Move the window by dragging any empty part of it (or its title bar). It is
+When a change shifts the screens (say one moves to the left of the laptop),
+the pointer stays on the window where you left it instead of landing on
+whatever is now under its old spot. Move the window by dragging any empty
+part of it (or its title bar). It is
 sticky (it stays in view on every workspace), and while a
 change waits for Keep it follows you to whichever screen you switch to, so
 the buttons can't be left out of sight.
@@ -421,12 +425,13 @@ anything moved onto the copied screen sits behind the copy.
 
 ### Tablet as a Second Screen (`sway/scripts/tablet.sh`)
 
-An Android tablet as an extra screen over Wi-Fi. Turn it on and off in the
-display settings (`Mod+Shift+p`, "Tablet screen"), which also show the
-address to connect to and set the password and quality.
+An Android tablet as an extra screen over Wi-Fi or a USB cable. Turn it on
+and off in the display settings (`Mod+Shift+p`, "Tablet screen"), which also
+show the addresses to connect to and set the password and quality.
 sway makes a virtual screen (labelled "Tablet") to the right of the others,
 and `wayvnc` streams just that screen, pointer included. Move windows and
-workspaces onto it like any monitor; drag it elsewhere in the display
+workspaces onto it like any monitor (workspaces 6–10 go there, as on an HDMI
+monitor); drag it elsewhere in the display
 settings, which remember the spot. Turning it off removes the screen, and
 its windows move back to the laptop.
 
@@ -453,6 +458,20 @@ sudo firewall-cmd --reload
 ```
 
 Nothing listens on it while the tablet screen is off.
+
+**Over USB** (less lag, no network or firewall involved): turn on USB
+debugging on the tablet once (Settings → About tablet → tap OS version 7
+times; then Additional settings → Developer options → USB debugging), plug it
+in, and tap Allow (with "Always allow") when it asks. While the tablet screen
+is on, `tablet.sh` watches for it and runs `adb reverse tcp:5900 tcp:5900`
+whenever it's plugged in, again after every replug, so in AVNC add a second
+server at `127.0.0.1`, port 5900, same user and password. The display
+settings' "Over USB" row shows whether it's linked or waiting for Allow, and
+"Connected" shows how the tablet is watching right now: USB, Wi-Fi (with
+its address), or not yet. If "Over USB" says stuck (adb lists the tablet as
+offline), replug it, and if that doesn't help, use another cable: a cable
+that charges fine can still lose data (adb's log, `/tmp/adb.$UID.log`, then
+shows "write terminated: Connection timed out").
 ### Claude Code Notifications (`claude/hooks/claude-notify.sh`)
 Run by Claude Code's `Stop` and `Notification` hooks:
 - **Done** — `Claude · <project> · done in 1m 10s`, with your request and the
@@ -661,5 +680,8 @@ Adaptive sync (FreeSync) is not supported on the external panel.
 
 ### Workspace layout
 
-Workspaces 1–5 are pinned to the laptop screen, 6–10 to the external monitor.
-Adjust the `workspace N output` lines in `sway/config` to change the split.
+Workspaces 1–5 are pinned to the laptop screen, 6–10 to the external monitor:
+the HDMI one, or else the tablet's virtual screen, so the tablet behaves like
+a monitor (it starts on workspace 6, `Mod+6`…`Mod+0` open there, and they move
+back to it when it returns). Adjust the `workspace N output` lines in
+`sway/config` to change the split.

@@ -59,17 +59,19 @@ output HDMI-A-1 pos 1707 0 scale 1   mode 1920x1080@100Hz
 # comes after the lines above so its settings win.
 include ~/.config/sway/outputs
 
-# Workspace assignment (1-5 → laptop, 6-10 → external)
+# Workspace assignment (1-5 → laptop, 6-10 → external). The external one is
+# the HDMI monitor, else the tablet's virtual screen (sway/scripts/tablet.sh),
+# matched by its make/model/serial because its name (HEADLESS-n) changes.
 workspace 1  output eDP-1
 workspace 2  output eDP-1
 workspace 3  output eDP-1
 workspace 4  output eDP-1
 workspace 5  output eDP-1
-workspace 6  output HDMI-A-1
-workspace 7  output HDMI-A-1
-workspace 8  output HDMI-A-1
-workspace 9  output HDMI-A-1
-workspace 10 output HDMI-A-1
+workspace 6  output HDMI-A-1 "Unknown Unknown Unknown"
+workspace 7  output HDMI-A-1 "Unknown Unknown Unknown"
+workspace 8  output HDMI-A-1 "Unknown Unknown Unknown"
+workspace 9  output HDMI-A-1 "Unknown Unknown Unknown"
+workspace 10 output HDMI-A-1 "Unknown Unknown Unknown"
 
 # Idle configuration
 exec_always $HOME/.config/sway/scripts/idle.sh

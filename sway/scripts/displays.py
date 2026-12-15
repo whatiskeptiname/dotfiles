@@ -39,6 +39,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -379,6 +380,34 @@ def tablet_output():
     return None
 
 
+def tablet_viewers(port=5900):
+    """Who is watching the tablet stream now: the remote addresses connected
+    to its port, from the kernel's TCP table (cheap enough to poll). IPv4
+    only, as wayvnc listens (tablet.sh). Over USB, adb connects from 127.0.0.1."""
+    try:
+        lines = open("/proc/net/tcp").read().splitlines()[1:]
+    except OSError:
+        return []
+    found = []
+    for line in lines:
+        local, remote, state = line.split()[1:4]
+        if state == "01" and int(local.split(":")[1], 16) == port:  # 01: established
+            found.append(socket.inet_ntoa(bytes.fromhex(remote.split(":")[0])[::-1]))
+    return found
+
+
+def tablet_usb():
+    """The tablet over USB, from tablet.sh's watcher: "linked", "allow" (USB
+    debugging not yet allowed on it), "stuck" (adb offline: needs a replug),
+    or None (nothing plugged in)."""
+    try:
+        states = [line.split()[-1] for line in (RUNTIME / "tablet-usb").read_text().splitlines() if line.strip()]
+    except OSError:
+        return None
+    return ("linked" if "device" in states else "allow" if "unauthorized" in states
+            else "stuck" if "offline" in states else None)
+
+
 def tablet_password():
     try:
         for line in (WAYVNC / "config").read_text().splitlines():
@@ -572,6 +601,16 @@ class Window(Gtk.ApplicationWindow):
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", self.on_key)
         self.add_controller(keys)
+        # Where the pointer is on the window (None: elsewhere), so a change
+        # that shifts the screens can put it back there (keep_pointer). Kept
+        # from motion events: on Wayland GDK can't be asked. Capture phase: it
+        # sees moves during a drag on the arrangement too.
+        self.pointer = None
+        motion = Gtk.EventControllerMotion(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        motion.connect("enter", lambda _c, x, y: setattr(self, "pointer", (x, y)))
+        motion.connect("motion", lambda _c, x, y: setattr(self, "pointer", (x, y)))
+        motion.connect("leave", lambda _c: setattr(self, "pointer", None))
+        self.add_controller(motion)
         self.connect("close-request", self.on_close)
         self.subscribe()
         self.rebuild()
@@ -624,8 +663,25 @@ class Window(Gtk.ApplicationWindow):
         self.refresh_pending = GLib.timeout_add(250, self.refresh)
         stream.read_line_async(GLib.PRIORITY_DEFAULT, None, self.on_event)
 
+    def keep_pointer(self, at):
+        """Moving screens shifts sway's layout under a pointer that stays at
+        the same layout point, so it lands on another screen or window. Put it
+        back where it was on this window (the window moves with its screen)."""
+        if at is None:
+            return
+        tree = swaymsg("-t", "get_tree")
+        stack = [tree] if isinstance(tree, dict) else []
+        while stack:
+            node = stack.pop()
+            if node.get("app_id") == APP_ID:
+                r, w = node["rect"], node["window_rect"]
+                run([f"seat - cursor set {round(r['x'] + w['x'] + at[0])} {round(r['y'] + w['y'] + at[1])}"])
+                return
+            stack += node.get("nodes", []) + node.get("floating_nodes", [])
+
     def change(self):
         """Apply self.screens, then ask for it to be kept."""
+        at = self.pointer
         save(self.screens, self.duplicate)  # first: the watcher reads it when sway reports the change
         errors = apply(self.screens)
         if self.duplicate and not shutil.which("wl-mirror"):
@@ -639,6 +695,7 @@ class Window(Gtk.ApplicationWindow):
             # where you can see it (and the Keep button).
             run([f'[app_id="{APP_ID}"] move container to output "{on[0]["name"]}"',
                  f'[app_id="{APP_ID}"] focus'])
+        self.keep_pointer(at)
         if not errors:
             self.start_countdown()
         elif not self.countdown:
@@ -684,11 +741,13 @@ class Window(Gtk.ApplicationWindow):
         self.confirmed = copy.deepcopy((self.screens, self.duplicate))
 
     def revert(self):
+        at = self.pointer
         self.stop_countdown()
         self.screens, self.duplicate = copy.deepcopy(self.confirmed)
         save(self.screens, self.duplicate)
         apply(self.screens)
         sync_mirrors(self.screens)
+        self.keep_pointer(at)
         self.rebuild()
 
     def on_close(self, *_):
@@ -795,28 +854,41 @@ class Window(Gtk.ApplicationWindow):
         row = Gtk.Box(spacing=12)
         text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
         text.append(Gtk.Label(label=label, xalign=0, css_classes=["row-label"]))
-        if hint:
-            text.append(Gtk.Label(label=hint, xalign=0, css_classes=["hint"]))
+        hint_label = None
+        if hint is not None:  # (returned: "" makes one to fill in later)
+            hint_label = Gtk.Label(label=hint, xalign=0, css_classes=["hint"])
+            text.append(hint_label)
         row.append(text)
         if isinstance(widget, Gtk.DropDown):
             widget.set_size_request(240, -1)
         row.append(widget)
         (into or self.settings).append(row)
+        return hint_label
 
     # ── tablet screen ──
     def build_tablet(self):
         t = self.tablet
         t.append(Gtk.Label(label="Tablet screen", xalign=0, css_classes=["section"]))
-        t.append(Gtk.Label(label="An Android tablet as an extra screen over Wi-Fi, through a VNC "
-                                 "app such as AVNC.",
+        t.append(Gtk.Label(label="An Android tablet as an extra screen over Wi-Fi or a USB cable, "
+                                 "through a VNC app such as AVNC.",
                            xalign=0, wrap=True, css_classes=["hint"]))
         self.tablet_syncing = False
         self.tablet_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
         self.tablet_switch.connect("notify::active", self.on_tablet_switch)
         self.add_row("Use the tablet as a screen", self.tablet_switch, into=t)
+        self.tablet_link = Gtk.Label(xalign=1)
+        self.add_row("Connected", self.tablet_link, "How the tablet is watching right now", into=t)
+        self.tablet_link_text = None
+        # Polled: a connection doesn't tell sway or a file. Every 2 s, until closed.
+        GLib.timeout_add_seconds(2, self.update_tablet_link)
 
         self.tablet_address = Gtk.Label(selectable=True, xalign=1)
-        self.add_row("Connect with", self.tablet_address, "Address, port and username in AVNC", into=t)
+        self.add_row("Over Wi-Fi", self.tablet_address, "Address, port and username in AVNC", into=t)
+        self.tablet_usb = Gtk.Label(label="127.0.0.1 : 5900   user tablet", selectable=True, xalign=1)
+        self.tablet_usb_hint = self.add_row("Over USB", self.tablet_usb, "", into=t)
+        # tablet.sh's USB watcher writes what's plugged in: show it as it changes.
+        self.usb_monitor = Gio.File.new_for_path(str(RUNTIME / "tablet-usb")).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
+        self.usb_monitor.connect("changed", lambda *_: self.update_tablet())
 
         entry = Gtk.Box(spacing=6)
         self.tablet_password = Gtk.PasswordEntry(show_peek_icon=True, hexpand=True,
@@ -846,6 +918,25 @@ class Window(Gtk.ApplicationWindow):
         self.tablet_syncing = False
         self.tablet_switch.set_sensitive(True)
         self.tablet_address.set_text(f"{local_address()} : 5900   user tablet")
+        usb = tablet_usb() if on else None
+        self.update_tablet_link()
+        self.tablet_usb_hint.set_text(
+            "Linked through the cable: connect in AVNC" if usb == "linked" else
+            "Tap Allow on the tablet (Allow USB debugging?)" if usb == "allow" else
+            "Stuck: replug, or try another cable (some charge but drop data)" if usb == "stuck" else
+            "Plug the tablet in with USB debugging on (Developer options)" if on else
+            "Plug the tablet in with USB debugging on, and turn the screen on")
+
+    def update_tablet_link(self):
+        if tablet_output() is None:
+            text = "No (the tablet screen is off)"
+        else:
+            ways = sorted({"USB" if a == "127.0.0.1" else f"Wi-Fi ({a})" for a in tablet_viewers()})
+            text = " and ".join(ways) if ways else "Not yet: connect in AVNC"
+        if text != self.tablet_link_text:  # (only redraw when it changes)
+            self.tablet_link_text = text
+            self.tablet_link.set_text(text)
+        return True
 
     def on_tablet_switch(self, switch, _param):
         if self.tablet_syncing:
@@ -1072,7 +1163,17 @@ class App(Gtk.Application):
 
     def do_activate(self):
         if self.window is None:
-            self.window = Window(self)
+            try:
+                self.window = Window(self)
+            except Exception:
+                # A half-built window would keep this instance alive, and
+                # every later Mod+Shift+p would come back to it and fail
+                # again: quit, so the next one starts afresh.
+                traceback.print_exc()
+                for w in self.get_windows():
+                    w.destroy()
+                self.quit()
+                return
         self.window.present()
         # Bring it to the screen in use (Mod+Shift+p again finds it there),
         # but never the tablet's: that one may not be watched (or connected).
