@@ -244,6 +244,9 @@ bindsym $mod+Shift+p exec $HOME/.config/sway/scripts/displays.py
 bindsym XF86Display exec $HOME/.config/sway/scripts/displays.py
 for_window [app_id="dotfiles.Displays"] floating enable
 
+# Lock the screen
+bindsym $mod+Escape exec $HOME/.config/sway/scripts/lock.sh
+
 # Power menu
 bindsym $mod+Shift+Delete exec $HOME/.config/sway/scripts/powermenu.sh
 

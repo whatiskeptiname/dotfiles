@@ -250,6 +250,7 @@ Log out and select **Sway** from your display manager, or run `sway` from a TTY.
 | `Mod+Shift+n` | Toggle focus mode (mute all notifications / DND) |
 | `Mod+Shift+p` | Display settings: arrange screens, resolution, refresh rate, scale, orientation |
 | `Mod+Shift+s` | Screenshot — select region → annotate (grim+slurp+swappy) |
+| `Mod+Escape` | Lock the screen |
 | `Mod+Shift+Delete` | Power menu (rofi) |
 | `Mod+Shift+c` | Reload sway config |
 | `Mod+Shift+q` | Close window |
@@ -443,7 +444,7 @@ Handled by `swayidle`, launched from `sway/scripts/idle.sh` (restarted on every 
 - On battery: the laptop locks and suspends after **10 minutes** of inactivity
 - On the charger: the screen locks after **19 minutes** of inactivity and the display powers off 2 seconds later. It doesn't suspend by itself
 - Brightness and the display come back on activity
-- Locks before sleep and via power menu (`Mod+Shift+Delete → Lock`)
+- Locks before sleep, with `Mod+Escape`, and via power menu (`Mod+Shift+Delete → Lock`)
 - Closing the lid does nothing, plugged in or not. Suspend from the power menu. Set by
   `system/logind/10-lid-ignore.conf`; copy it rather than symlinking, since logind runs
   as a system service:
