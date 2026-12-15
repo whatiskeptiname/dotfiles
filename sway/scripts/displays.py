@@ -46,7 +46,14 @@ HERE = Path(__file__).resolve().parent
 STATE = Path.home() / ".local/state/displays.json"
 OUTPUTS = Path.home() / ".config/sway/outputs"
 COLORS = HERE.parent.parent / "waybar/colors/colors.dark.css"
-RUNTIME_CSS = Path("/tmp/waybar-runtime.css")  # burn-in.sh's accent
+# This boot's colours come from the bar's helper (waybar/scripts/bar_css.py,
+# next to waybar's scripts); without it, the same defaults it uses.
+sys.path.insert(0, str(HERE.parent.parent / "waybar/scripts"))
+try:
+    from bar_css import theme_colors
+except ImportError:
+    def theme_colors():
+        return {"look": "#7dcfa8", "click": "#c49cff", "clock": "#f0c674"}
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
 APP_ID = "dotfiles.Displays"
 TABLET = HERE / "tablet.sh"
@@ -476,33 +483,26 @@ def palette():
             colors[name] = value.strip()
     except OSError:
         pass
-    colors["accent"] = colors["blue"]
-    try:
-        found = re.findall(r"#custom-pomodoro\s*\{\s*color:\s*(#[0-9a-fA-F]{6})", RUNTIME_CSS.read_text())
-        if found:
-            colors["accent"] = found[-1]
-    except OSError:
-        pass
+    colors["accent"] = theme_colors()["click"]   # this boot's colour for things you click
     return colors
 
 
 CSS = """
-window.displays { background: #0d0d12; color: {fg}; }
-.displays * { font-family: 'CaskaydiaCove Nerd Font Propo'; }
+window.displays { background: rgba(22, 18, 38, 0.92); color: #ececf4; }
+.displays * { font-family: 'Adwaita Sans', 'CaskaydiaCove Nerd Font Propo'; }
 .heading { font-size: 20px; font-weight: 700; }
 .hint { font-size: 12px; color: {inactive}; }
 .section { font-size: 14px; font-weight: 700; margin-top: 6px; }
 .row-label { font-size: 13px; }
 .arrange { background: rgba(255, 255, 255, 0.04); border-radius: 12px; }
-.banner { background: rgba(255, 255, 255, 0.07); border-radius: 12px; padding: 10px 14px;
-          border-left: 3px solid {accent}; }
+.banner { background: alpha({accent}, 0.22); border-radius: 10px; padding: 10px 14px; }
 .error { color: #f7768e; font-size: 12px; }
-button.suggested { background: {accent}; color: #0d0d12; font-weight: 700; }
+button.suggested { background: {accent}; color: #161226; font-weight: 700; border-radius: 10px; }
 switch:checked { background: {accent}; }
 window.identify-window { background: transparent; }
-.identify { background: rgba(8, 8, 11, 0.92); color: {fg}; border-radius: 24px;
-            border: 3px solid {accent}; padding: 10px 56px;
-            font-family: 'CaskaydiaCove Nerd Font Propo'; font-size: 140px; font-weight: 700; }
+.identify { background: rgba(22, 18, 38, 0.92); color: #ececf4; border-radius: 24px;
+            border: 2px solid {accent}; padding: 10px 56px;
+            font-family: 'Adwaita Sans'; font-size: 140px; font-weight: 700; }
 .identify-name { font-size: 18px; color: {inactive}; }
 """
 

@@ -198,7 +198,7 @@ fi
 idx=$(( idx % count ))
 
 IFS='|' read -r _ usage um _ temp <<< "${gpus[$idx]}"
-bar_text="${usage}% ${um}M ${temp}°C "
+bar_text="${usage}% ${um}M <span alpha='55%'>${temp}°C</span> "   # temperature dimmed
 [ "$usage" = asleep ] && bar_text="asleep "
 
 tooltip=""

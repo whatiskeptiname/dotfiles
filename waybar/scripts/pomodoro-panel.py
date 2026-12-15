@@ -45,13 +45,12 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as LayerShell  # noqa: E402
 
-from bar_css import hold_lifted  # noqa: E402  (next to this script)
+from bar_css import hold_lifted, theme_colors  # noqa: E402  (next to this script)
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE / "pomodoro.sh"
 COLORS = HERE.parent / "colors" / "colors.dark.css"
 RUNTIME_CONFIG = Path("/tmp/waybar-runtime.jsonc")  # written by burn-in.sh
-RUNTIME_CSS = Path("/tmp/waybar-runtime.css")
 CONF = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "waybar-pomodoro.conf"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
 PIDFILE = RUNTIME / "waybar-pomodoro-panel.pid"
@@ -93,13 +92,11 @@ def palette():
             colors[name] = value.strip()
     except OSError:
         pass
-    colors["accent"] = colors["blue"]
-    try:  # burn-in.sh's per-boot accent, so the panel matches the clock
-        found = re.findall(r"#custom-pomodoro\s*\{\s*color:\s*(#[0-9a-fA-F]{6})", RUNTIME_CSS.read_text())
-        if found:
-            colors["accent"] = found[-1]
-    except OSError:
-        pass
+    # This boot's colours: the clock's for the timer, so the panel matches
+    # the clock; the one for things you click for buttons and switches.
+    theme = theme_colors()
+    colors["accent"] = theme["clock"]
+    colors["click"] = theme["click"]
     return colors
 
 
@@ -116,13 +113,14 @@ def bar_geometry():
 CSS = """
 window { background: transparent; }
 .panel {
-    background: {bg};
-    color: {fg};
-    border-radius: 14px;
-    border-bottom: 2px solid {accent};
+    background: rgba(22, 18, 38, 0.85);
+    color: #ececf4;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     padding: 14px 18px;
-    font-family: 'CaskaydiaCove Nerd Font Propo';
-    font-weight: 700;
+    font-family: 'Adwaita Sans', 'CaskaydiaCove Nerd Font Propo';
+    font-weight: 600;
 }
 .phase { font-size: 13px; color: {inactive}; }
 .time { font-size: 40px; color: {accent}; }
@@ -141,14 +139,14 @@ button {
     font-weight: 700;
 }
 button:hover { background: rgba(255, 255, 255, 0.12); }
-button.primary { background: {accent}; color: #08080b; }
+button.primary { background: {click}; color: #161226; }
 .setting { font-size: 12px; }
 .unit { font-size: 11px; color: {inactive}; }
 .hint { font-size: 10px; color: {inactive}; }
 spinbutton { background: rgba(255, 255, 255, 0.06); border: none; border-radius: 8px; color: {fg}; }
 spinbutton button { padding: 0 6px; background: transparent; }
 switch { background: rgba(255, 255, 255, 0.12); border: none; }
-switch:checked { background: {accent}; }
+switch:checked { background: {click}; }
 switch slider { background: {fg}; }
 separator { background: rgba(255, 255, 255, 0.08); margin: 4px 0; }
 """

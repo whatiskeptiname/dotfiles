@@ -1,0 +1,11 @@
+/* Launcher (Mod+d) and the dmenu lists (window switcher, power menu).
+   Linked as ~/.config/rofi/config.rasi; the look is in spotlight.rasi. */
+configuration {
+    show-icons: true;
+    font: "Adwaita Sans 13";
+    display-combi: "";
+    display-drun: "";
+    drun-display-format: "{name}";
+}
+
+@theme "~/.config/rofi/spotlight.rasi"

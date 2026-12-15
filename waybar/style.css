@@ -1,7 +1,16 @@
 @import "colors/colors.dark.css";
 
+/* Six frosted pills (config.jsonc groups) floating over the frosted strip
+   burn-in.sh paints under the bar. */
+@define-color text      #ececf4;
+@define-color pill-bg   rgba(22, 18, 38, 0.50);
+@define-color hairline  rgba(255, 255, 255, 0.10);
+@define-color hover-bg  rgba(255, 255, 255, 0.12);
+
+/* Adwaita Sans for text; the Nerd Font fills in the icons. */
 * {
-    font-family: 'CaskaydiaCove Nerd Font Propo';
+    font-family: 'Adwaita Sans', 'CaskaydiaCove Nerd Font Propo';
+    font-size: 13px;
     border: none;
     border-radius: 0;
     min-height: 0;
@@ -11,96 +20,104 @@
 }
 
 #waybar {
-    font-weight: 700;
+    font-weight: 600;
     background: transparent;
-    font-size: 14px;
-    color: @fg;
+    color: @text;
 }
 
-#battery,
+/* Two colours, set per boot by burn-in.sh (@look, @click): icons of things
+   you look at and of things you click. Most icons get theirs from a
+   <span> in config.jsonc; these cells are all icon, so CSS does it. */
+#custom-mpris-prev,
+#custom-mpris-next,
+#custom-notification { color: @click; }
+
+/* The pills. Their margin comes from burn-in.sh: 8px toward the screen
+   edge and 4px toward the windows, flipped when the bar is at the bottom.
+   No padding: the space inside comes from the cells' own padding. No
+   outer shadow either: SwayFX blurs whatever isn't fully transparent, so
+   a soft shadow would turn into a blurred band around each pill. */
+#pill-ws, #pill-system, #pill-clock, #pill-controls {
+    min-height: 34px;
+    border-radius: 17px;
+    background: @pill-bg;
+    box-shadow: inset 0 0 0 1px @hairline;
+}
+
+/* Media and tray can be empty (nothing playing, no tray icons), and GTK
+   still draws a sliver for an empty rounded box. So these two pills are
+   painted on what's inside them, which disappears when empty: media on
+   its four parts (rounded at the outer ends, hairline only along the top
+   and bottom where they join), the tray on its icon box. */
+#pill-media > * {
+    min-height: 34px;
+    background: @pill-bg;
+    box-shadow: inset 0 1px @hairline, inset 0 -1px @hairline;
+}
+#pill-media > *:first-child {
+    border-radius: 17px 0 0 17px;
+    box-shadow: inset 0 1px @hairline, inset 0 -1px @hairline, inset 1px 0 @hairline;
+}
+#pill-media > *:last-child {
+    border-radius: 0 17px 17px 0;
+    box-shadow: inset 0 1px @hairline, inset 0 -1px @hairline, inset -1px 0 @hairline;
+}
+
+#tray {
+    min-height: 34px;
+    border-radius: 17px;
+    background: @pill-bg;
+    box-shadow: inset 0 0 0 1px @hairline;
+}
+
+/* Cells sit 4px inside their pill, top and bottom: the room they lift
+   into on hover. The hovered cell gets a soft rounded highlight. */
+#custom-cpu,
 #memory,
+#custom-gpu,
+#disk,
+#battery,
+#custom-pomodoro,
 #custom-mpris-prev,
 #custom-mpris-now,
 #custom-mpris-next,
 #custom-cava,
-#custom-cpu,
-#disk,
-#backlight,
 #pulseaudio,
 #custom-mic,
-#custom-pomodoro,
-#tray,
-#custom-gpu,
+#backlight,
 #custom-notification {
-    padding: 1px 8px;
-    /* 6px of headroom above every cell (the bar is 6px taller than the
-       cells, see "height" in config.jsonc): room for the hover lift. */
-    margin: 6px 2px 0 2px;
-    border-bottom: 2px solid transparent;
+    padding: 0 10px;
+    margin: 4px 0;
+    border-radius: 13px;
 }
 
-/* (The workspace buttons carry their own 6px of headroom, below, so they
-   can lift like the cells.) */
+#custom-pomodoro { padding: 0 14px; }
+#tray            { padding: 0 12px; }
 
-#custom-cpu     { border-bottom-color: @green;  background: @vitals-bg; }
-#custom-gpu     { border-bottom-color: @green;  background: @vitals-bg; }
-#memory         { border-bottom-color: @blue;   background: @vitals-bg; }
-#disk           { border-bottom-color: @blue;   background: @vitals-bg; }
-#battery        { border-bottom-color: @fg;     background: @vitals-bg; }
-#backlight      { border-bottom-color: @yellow; background: @vitals-bg; }
-#pulseaudio     { border-bottom-color: @red; background: @vitals-bg; }
-#custom-mic     { border-bottom-color: @red; background: @vitals-bg; }
+/* Media: one pill of four cells, closer together, wider at the ends. */
+#custom-mpris-prev,
+#custom-mpris-now,
+#custom-mpris-next,
+#custom-cava {
+    font-size: 12px;
+    padding: 0 6px;
+}
+#custom-mpris-prev { padding-left: 12px; }
+#custom-cava       { padding-right: 12px; min-width: 20px; }
 
-/* Silent output or mic, muted or at 0%: greyed out (the icon still shows the device). */
+/* Silent output or mic, muted or at 0%: greyed out (the icon still shows
+   the device). Faded rather than recoloured, since the icon carries its
+   own colour. */
 #pulseaudio.muted,
 #pulseaudio.zero,
 #custom-mic.muted,
-#custom-mic.zero { color: @inactive; }
-
-#custom-mpris-prev,
-#custom-mpris-now,
-#custom-mpris-next,
-#custom-cava {
-    background: @vitals-bg;
-    font-size: 12px;
-    padding: 1px 4px;
-    margin: 0;
-}
-
-#custom-mpris-prev,
-#custom-mpris-now,
-#custom-mpris-next,
-#custom-cava { border-bottom-color: @red; }
-
-/* Reimagined as one rounded pill — breaks from the bar's flat theme
-   deliberately, since this is the one "expressive" cell on the bar */
-#custom-mpris-prev {
-    border-top-left-radius: 12px;
-    border-bottom-left-radius: 12px;
-    padding-left: 10px;
-}
-
-#custom-cava {
-    border-top-right-radius: 12px;
-    border-bottom-right-radius: 12px;
-    padding-right: 10px;
-    min-width: 20px;
-}
-
-#tray           { border-bottom-color: transparent; background: @vitals-bg; }
-#custom-notification { border-bottom-color: @yellow; background: @vitals-bg; }
+#custom-mic.zero { opacity: 0.45; }
 
 #custom-notification.dnd-notification,
 #custom-notification.dnd-none,
 #custom-notification.dnd-inhibited-notification,
 #custom-notification.dnd-inhibited-none {
     color: @red;
-}
-
-#custom-pomodoro {
-    background: @module-bg;
-    padding: 1px 18px;
-    border-radius: 0;
 }
 
 /* Pomodoro states — idle is the plain clock and keeps the accent color */
@@ -120,7 +137,6 @@
 #memory.warning,
 #battery.warning {
     color: @yellow;
-    background: unset;
 }
 
 /* Low battery on battery power: the cell pulses red (critical = 15% or
@@ -141,25 +157,26 @@
     animation-direction: alternate;
 }
 
-/* Workspaces */
+/* Workspaces: numbers in their pill; the focused one sits in a chip. */
 #workspaces button {
-    color: @workspace-fg;
-    font-size: 14px;
-    border-radius: 100%;
-    padding: 0 2px;
-    margin: 6px 3px 0 3px;
+    color: alpha(@text, 0.55);
+    border-radius: 9px;
+    padding: 0 7px;
+    margin: 4px 1px;
 }
 
+#workspaces button:first-child { margin-left: 5px; }
+#workspaces button:last-child  { margin-right: 5px; }
+
 #workspaces button.focused {
-    color: @blue;
-    border-bottom: 2px solid @blue;
-    border-radius: 0;
+    color: #ffffff;
+    background: alpha(@look, 0.25);
 }
 
 @keyframes blink {
-    0%   { color: #f7768e; border-bottom-color: #f7768e; }
-    50%  { color: transparent; border-bottom-color: transparent; }
-    100% { color: #f7768e; border-bottom-color: #f7768e; }
+    0%   { color: #f7768e; }
+    50%  { color: transparent; }
+    100% { color: #f7768e; }
 }
 
 #workspaces button.urgent {
@@ -172,34 +189,35 @@
 /* Hover and click feedback, done with margins (GTK's CSS has no
    transforms). Only cells that do something (click or scroll) react, so a
    lift means "you can use this"; memory, disk, CPU and the visualizer stay
-   still. A cell moves up by trading top margin for bottom margin,
-   within the 6px of headroom above it. Hover: it lifts 3px with an elastic
-   overshoot and lights up. Click: it jumps the full 6px, bounces and lands
-   back in the lifted spot, with a flash. Waybar's cells have no pressed
-   state, so scripts/click.sh (which runs their click actions) adds a rule
-   playing click-jump for a moment. */
+   still. A cell moves up inside its pill by trading top margin for bottom
+   margin (rest 4px/4px). Hover: it lifts 2px with an elastic overshoot and
+   gets the highlight. Click: it jumps to the top, bounces and lands back in
+   the lifted spot, with a flash. Waybar's cells have no pressed state, so
+   scripts/click.sh (which runs their click actions) adds a rule playing
+   click-jump for a moment; scripts/bar_css.py holds a cell in the hover
+   spot while its panel is open (keep its numbers in step with these). */
 /* Each scroll step on a cell (volume, mic, brightness, pomodoro) pulses it
-   once in size: a 4px rim in the cell's own colour swells and fades, so the
-   cell seems to grow without moving its neighbours (a box-shadow takes no
-   space). Two identical copies so scripts/click.sh can restart it per step. */
+   once in size: a 4px rim swells and fades, so the cell seems to grow
+   without moving its neighbours (a box-shadow takes no space). Two
+   identical copies so scripts/click.sh can restart it per step. */
 @keyframes scroll-pulse-a {
-    0%   { box-shadow: 0 0 0 0 mix(@vitals-bg, @fg, 0.16); }
-    40%  { box-shadow: 0 0 0 4px mix(@vitals-bg, @fg, 0.16); }
-    100% { box-shadow: 0 0 0 0 mix(@vitals-bg, @fg, 0.16); }
+    0%   { box-shadow: 0 0 0 0 @hover-bg; }
+    40%  { box-shadow: 0 0 0 4px @hover-bg; }
+    100% { box-shadow: 0 0 0 0 @hover-bg; }
 }
 
 @keyframes scroll-pulse-b {
-    0%   { box-shadow: 0 0 0 0 mix(@vitals-bg, @fg, 0.16); }
-    40%  { box-shadow: 0 0 0 4px mix(@vitals-bg, @fg, 0.16); }
-    100% { box-shadow: 0 0 0 0 mix(@vitals-bg, @fg, 0.16); }
+    0%   { box-shadow: 0 0 0 0 @hover-bg; }
+    40%  { box-shadow: 0 0 0 4px @hover-bg; }
+    100% { box-shadow: 0 0 0 0 @hover-bg; }
 }
 
 @keyframes click-jump {
-    0%   { margin-top: 3px; margin-bottom: 3px; background-color: mix(@vitals-bg, @fg, 0.40); }
-    30%  { margin-top: 0;   margin-bottom: 6px; }
-    60%  { margin-top: 5px; margin-bottom: 1px; }
-    80%  { margin-top: 2px; margin-bottom: 4px; }
-    100% { margin-top: 3px; margin-bottom: 3px; background-color: mix(@vitals-bg, @fg, 0.16); }
+    0%   { margin-top: 2px; margin-bottom: 6px; background-color: rgba(255, 255, 255, 0.30); }
+    30%  { margin-top: 0; margin-bottom: 8px; }
+    60%  { margin-top: 3px; margin-bottom: 5px; }
+    80%  { margin-top: 1px; margin-bottom: 7px; }
+    100% { margin-top: 2px; margin-bottom: 6px; background-color: @hover-bg; }
 }
 
 #battery,
@@ -211,7 +229,8 @@
 #custom-mic,
 #custom-pomodoro,
 #custom-gpu,
-#custom-notification {
+#custom-notification,
+#workspaces button {
     transition: margin-top 70ms cubic-bezier(0.34, 1.56, 0.64, 1),
                 margin-bottom 70ms cubic-bezier(0.34, 1.56, 0.64, 1),
                 background-color 70ms ease-out, color 70ms ease-out;
@@ -226,43 +245,31 @@
 #custom-mic:hover,
 #custom-pomodoro:hover,
 #custom-gpu:hover,
-#custom-notification:hover {
-    margin-top: 3px;
-    margin-bottom: 3px;
-    background-color: mix(@vitals-bg, @fg, 0.16);
-}
-
-/* Workspace numbers: the same lift on hover. They're real buttons, so a
-   press holds them at the top of the jump and releasing drops them back to
-   the lifted spot with the same elastic bounce. */
-#workspaces button {
-    transition: margin-top 70ms cubic-bezier(0.34, 1.56, 0.64, 1),
-                margin-bottom 70ms cubic-bezier(0.34, 1.56, 0.64, 1),
-                background-color 70ms ease-out, color 70ms ease-out;
-}
-
+#custom-notification:hover,
 #workspaces button:hover {
-    margin-top: 3px;
-    margin-bottom: 3px;
-    background: alpha(@fg, 0.14);
-    color: @fg;
+    margin-top: 2px;
+    margin-bottom: 6px;
+    background-color: @hover-bg;
 }
 
+/* Workspace numbers are real buttons: a press holds them at the top of
+   the jump, and releasing drops them back with the same elastic bounce. */
 #workspaces button:active {
     margin-top: 0;
-    margin-bottom: 6px;
-    background: alpha(@fg, 0.28);
+    margin-bottom: 8px;
+    background-color: rgba(255, 255, 255, 0.28);
 }
 
 /* Tooltips */
 tooltip {
-    border-radius: 15px;
-    background: @tooltip-bg;
+    border-radius: 12px;
+    background: rgba(22, 18, 38, 0.92);
+    border: 1px solid @hairline;
 }
 
 tooltip label {
     padding: 3px 10px;
-    color: @fg;
+    color: @text;
     font-weight: 700;
 }
 
@@ -275,7 +282,7 @@ tooltip label {
 menu {
     border-radius: 10px;
     font-weight: 700;
-    color: @fg;
+    color: @text;
     background: @tooltip-bg;
 }
 
@@ -303,6 +310,6 @@ trough {
 
 trough highlight {
     border-radius: 8px;
-    background-color: @fg;
+    background-color: @text;
     background-image: none;
 }

@@ -1,0 +1,92 @@
+/* Notifications and the notification centre (Mod+n), in the bar's style:
+   frosted cards with 16px corners, rows with 10px corners, toggles and
+   sliders in the bar's "click" colour. burn-in.sh puts the per-boot
+   @look and @click definitions in front of this file and starts swaync
+   with the result (/tmp/swaync-runtime.css). Everything not set here
+   comes from swaync's own stylesheet, imported first. */
+@import url("file:///etc/xdg/swaync/style.css");
+
+:root {
+  --cc-bg: rgba(22, 18, 38, 0.85);
+  --noti-bg: 22, 18, 38;
+  --noti-bg-alpha: 0.85;
+  --noti-bg-darker: rgba(255, 255, 255, 0.04);
+  --noti-bg-hover: rgba(255, 255, 255, 0.10);
+  --noti-bg-focus: rgba(255, 255, 255, 0.08);
+  --noti-close-bg: rgba(255, 255, 255, 0.10);
+  --noti-close-bg-hover: rgba(255, 255, 255, 0.18);
+  --noti-border-color: rgba(255, 255, 255, 0.10);
+  --text-color: #ececf4;
+  --text-color-disabled: rgba(236, 236, 244, 0.45);
+  --bg-selected: @click;
+  --notification-icon-size: 34px;
+  --border-radius: 16px;
+  --notification-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  --font-size-body: 13px;
+  --font-size-summary: 14px;
+}
+
+* {
+  font-family: "Adwaita Sans", "CaskaydiaCove Nerd Font Propo";
+}
+
+/* Cards: one frosted rounded card per notification. */
+.notification-row .notification-background .notification {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.notification-row .notification-background .notification .notification-default-action {
+  border-radius: 16px;
+}
+
+.notification-row .notification-background .notification .notification-default-action .notification-content .image {
+  border-radius: 9px;
+}
+
+.notification-row .notification-background .notification .notification-default-action .notification-content .text-box .summary {
+  font-weight: 700;
+}
+
+.notification-row .notification-background .notification .notification-default-action .notification-content .text-box .body {
+  color: rgba(236, 236, 244, 0.55);
+}
+
+.notification-row .notification-background .notification .notification-action > button {
+  border-radius: 10px;
+}
+
+/* Critical notifications keep a red edge so they still stand out. */
+.notification-row .notification-background .notification.critical {
+  border-color: #f7768e;
+}
+
+/* The notification centre: the same card, bigger. */
+.control-center {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.widget-title > button,
+.widget-buttons-grid flowboxchild > button {
+  border-radius: 10px;
+}
+
+.widget-buttons-grid flowboxchild > button.toggle:checked,
+.widget-dnd switch:checked {
+  background: @click;
+  color: #161226;
+}
+
+.widget-volume trough highlight,
+.widget-backlight trough highlight,
+.widget-slider trough highlight {
+  background: @click;
+}
+
+/* The selected row behind a card: rounded like the card. */
+.notification-row:focus,
+.notification-row:hover {
+  border-radius: 16px;
+}

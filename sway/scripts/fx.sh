@@ -1,0 +1,33 @@
+#!/bin/bash
+# Window effects that only SwayFX has: rounded corners, soft shadows,
+# dimmed unfocused windows, and blur behind the bar, launcher,
+# notifications and panels. Sent at runtime by burn-in.sh instead of being
+# written in sway/config, so the same config still loads on plain sway
+# (which would reject these commands). On plain sway the first command
+# fails and nothing else is sent.
+# FX_STRICT=1 (tests/fx-check.sh) reports any command SwayFX rejects.
+
+swaymsg corner_radius 12 > /dev/null 2>&1 || exit 0
+
+fx() {
+    local out
+    if ! out=$(swaymsg "$@" 2>&1); then
+        [[ -n ${FX_STRICT:-} ]] && echo "rejected: $* → $out"
+    fi
+}
+
+fx shadows enable
+fx shadow_blur_radius 20
+fx shadow_color '#00000070'
+fx default_dim_inactive 0.12
+fx dim_inactive_colors.unfocused '#000000FF'
+fx blur enable
+fx blur_passes 2
+fx blur_radius 4
+
+# Layers (by namespace): blur what's behind their see-through parts only,
+# so the gaps between the bar's pills stay clear.
+for ns in waybar rofi swaync-control-center swaync-notification-window bar-menu pomodoro-panel; do
+    # Quoted inside the command: sway would split it at the ";" otherwise.
+    fx "layer_effects $ns \"blur enable; blur_ignore_transparent enable\""
+done

@@ -56,13 +56,12 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as LayerShell  # noqa: E402
 
-from bar_css import hold_lifted  # noqa: E402  (next to this script)
+from bar_css import hold_lifted, theme_colors  # noqa: E402  (next to this script)
 
 HERE = Path(__file__).resolve().parent
 COLORS = HERE.parent / "colors" / "colors.dark.css"
 MIC_SCRIPT = HERE / "mic.sh"
 RUNTIME_CONFIG = Path("/tmp/waybar-runtime.jsonc")  # written by burn-in.sh
-RUNTIME_CSS = Path("/tmp/waybar-runtime.css")
 # The bar cell each menu belongs to (its CSS id).
 CELLS = {"out": "pulseaudio", "in": "custom-mic", "light": "backlight"}
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
@@ -288,26 +287,22 @@ def palette():
             colors[name] = value.strip()
     except OSError:
         pass
-    colors["accent"] = colors["blue"]
-    try:  # burn-in.sh's per-boot accent
-        found = re.findall(r"#custom-pomodoro\s*\{\s*color:\s*(#[0-9a-fA-F]{6})", RUNTIME_CSS.read_text())
-        if found:
-            colors["accent"] = found[-1]
-    except OSError:
-        pass
+    # This boot's colour for things you click: selected rows, switches, sliders.
+    colors["accent"] = theme_colors()["click"]
     return colors
 
 
 CSS = """
 window { background: transparent; }
 .panel {
-    background: {bg};
-    color: {fg};
-    border-radius: 14px;
-    border-bottom: 2px solid {accent};
+    background: rgba(22, 18, 38, 0.85);
+    color: #ececf4;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     padding: 10px;
-    font-family: 'CaskaydiaCove Nerd Font Propo';
-    font-weight: 700;
+    font-family: 'Adwaita Sans', 'CaskaydiaCove Nerd Font Propo';
+    font-weight: 600;
 }
 .title { font-size: 12px; color: {inactive}; margin: 0 6px 4px 6px; }
 button {
@@ -319,7 +314,7 @@ button {
     box-shadow: none;
 }
 button:hover { background: rgba(255, 255, 255, 0.08); }
-button.active { background: rgba(255, 255, 255, 0.06); color: {accent}; }
+button.active { background: alpha({accent}, 0.22); }
 .icon { font-size: 18px; min-width: 30px; }
 switch { background: rgba(255, 255, 255, 0.12); border: none; }
 switch:checked { background: {accent}; }

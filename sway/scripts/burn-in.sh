@@ -1,18 +1,30 @@
 #!/bin/bash
 # Randomizes static UI elements on each start to prevent OLED burn-in
 
-WAYBAR_TEMPLATE="$HOME/Documents/self/dotfiles/waybar/config.jsonc"
-WAYBAR_CSS_TEMPLATE="$HOME/Documents/self/dotfiles/waybar/style.css"
-COLORS_FILE="$HOME/Documents/self/dotfiles/waybar/colors/colors.dark.css"
+# The repo this script lives in (sway runs it through a symlink).
+REPO=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
+WAYBAR_TEMPLATE="$REPO/waybar/config.jsonc"
+WAYBAR_CSS_TEMPLATE="$REPO/waybar/style.css"
+COLORS_FILE="$REPO/waybar/colors/colors.dark.css"
 WAYBAR_RUNTIME="/tmp/waybar-runtime.jsonc"
 WAYBAR_CSS_RUNTIME="/tmp/waybar-runtime.css"
 STATE_FILE="$HOME/.cache/burn-in-palette-state"
+ROFI_THEME_RUNTIME="$HOME/.cache/ui-theme.rasi"   # imported by rofi/spotlight.rasi
+SWAYNC_CSS_TEMPLATE="$REPO/swaync/style.css"
+SWAYNC_CSS_RUNTIME="/tmp/swaync-runtime.css"
 
-# ── Random wallpaper ──────────────────────────────────────────────────────
-WALLPAPER_DIR="$HOME/Documents/self/dotfiles/wallpapers"
-WALLPAPER=$(find "$WALLPAPER_DIR" -type f \( -name "*.jpg" -o -name "*.png" \) | shuf -n 1)
-swaymsg "output * bg $WALLPAPER fill"
-echo "$WALLPAPER" > "$HOME/.cache/current-wallpaper"
+# Dry run (tests/burn-in-check.sh): BURN_IN_DRY=<dir> writes every generated
+# file into <dir> and exits before touching the session (no wallpaper,
+# swaymsg or restarts), with its own palette state so the live rotation
+# is left alone.
+if [[ -n ${BURN_IN_DRY:-} ]]; then
+    WAYBAR_RUNTIME="$BURN_IN_DRY/waybar-runtime.jsonc"
+    WAYBAR_CSS_RUNTIME="$BURN_IN_DRY/waybar-runtime.css"
+    STATE_FILE="$BURN_IN_DRY/palette-state"
+    ROFI_THEME_RUNTIME="$BURN_IN_DRY/ui-theme.rasi"
+    SWAYNC_CSS_RUNTIME="$BURN_IN_DRY/swaync-runtime.css"
+    touch "$STATE_FILE"
+fi
 
 # ── Gradient theme — two complementary hues, one for "info" (read-only
 # sensor) cells and one for "control" (interactive) cells, each rendered
@@ -69,6 +81,12 @@ print(' '.join(info + control + [clock]))
 INFO_COLORS=("${THEME_COLORS[@]:0:5}")
 CONTROL_COLORS=("${THEME_COLORS[@]:5:5}")
 ACCENT="${THEME_COLORS[10]}"
+# The two colours of the bar: icons of things you look at, and of things
+# you click (the brightest shade of each family). Scripts that print their
+# own icon (mic.sh) read them from the environment waybar inherits.
+LOOK="${INFO_COLORS[0]}"
+CLICK="${CONTROL_COLORS[0]}"
+export BAR_LOOK="$LOOK" BAR_CLICK="$CLICK"
 
 # ── Clock separator (shifts pixels each boot) ────────────────────────────
 SEP_POOL=(":" "-" "_" " " "∶")
@@ -78,45 +96,71 @@ CLOCK_SEP=${SEP_POOL[$RANDOM % ${#SEP_POOL[@]}]}
 POSITIONS=("top" "bottom")
 POSITION=${POSITIONS[$RANDOM % 2]}
 FLIPPED=$((RANDOM % 2))
+# Tests can pin the edge, in dry mode only.
+[[ -n ${BURN_IN_DRY:-} && -n ${BURN_IN_POSITION:-} ]] && POSITION=$BURN_IN_POSITION
 
-# ── 2. Read-only sensors on one side, controllable things on the other ───
-# INFO = things you only look at (workspaces tags along here since it has
-# nowhere else to go, not because it's a sensor). CONTROL = things you
-# click/scroll to change (volume, brightness, mic, media transport,
-# notification toggle, tray). Keeping them apart makes each side read as
-# one coherent group instead of an arbitrary width-balanced mix.
-#
-# modules-left renders edge→center, left-to-right; modules-right renders
-# center→edge, since it's anchored to the screen's right edge — the same
-# array position means opposite physical placement depending on the side.
-# Each group is a FLAT array, one element per module, built center→edge —
-# join() uses that order as-is for modules-right, reverse() flips it to
-# edge→center for modules-left. Reversing element-by-element (not as one
-# glued-together block) is what keeps "closest to clock" pinned to the
-# same element (index 0) on both sides — needed so the color gradient
-# below tracks actual clock-distance consistently regardless of which
-# physical side FLIPPED sends a group to. Media is the one exception kept
-# as a single opaque element, so its internal prev/track/next/visualizer
-# order never gets reversed along with everything else.
+if [[ -z ${BURN_IN_DRY:-} ]]; then
+    # ── Random wallpaper, frosted under the bar ──────────────────────────────
+    # The bar is transparent between its cells, so its icons sit on the picture.
+    # Each screen gets a copy of the wallpaper where the strip under the bar is
+    # blurred and darkened (frosted glass in the wallpaper's own colours), fading
+    # into the sharp picture below it.
+    # Copies are cached per wallpaper, screen size and edge, so this costs a
+    # second only the first time; it runs in the background meanwhile. Screens
+    # that appear later (the tablet) get the plain wallpaper.
+    WALLPAPER_DIR="$REPO/wallpapers"
+    WALLPAPER=$(find "$WALLPAPER_DIR" -type f \( -name "*.jpg" -o -name "*.png" \) | shuf -n 1)
+    swaymsg "output * bg $WALLPAPER fill"
+    echo "$WALLPAPER" > "$HOME/.cache/current-wallpaper"
+    BAR_HEIGHT=$(grep -oP '"height":\s*\K[0-9]+' "$WAYBAR_TEMPLATE" | head -1)
+    (
+        cache="$HOME/.cache/wallpaper-bar"
+        mkdir -p "$cache"
+        find "$cache" -type f -mtime +30 -delete 2>/dev/null   # (copies of old sizes)
+        gravity=$([[ $POSITION == top ]] && echo north || echo south)
+        swaymsg -t get_outputs | jq -r '.[] | select(.active) |
+            (if (.transform | test("90|270")) then [.current_mode.height, .current_mode.width]
+             else [.current_mode.width, .current_mode.height] end) as [$w, $h] |
+            "\(.name) \($w) \($h) \(.scale)"' |
+        while read -r name w h scale; do
+            band=$(awk -v b="${BAR_HEIGHT:-36}" -v s="$scale" 'BEGIN { printf "%d", b * s + 0.5 }')
+            fade=$band
+            out="$cache/$(basename "${WALLPAPER%.*}")-${w}x${h}-$POSITION-$band-frost.jpg"
+            if [[ ! -f $out ]]; then
+                # The screen-sized picture; its strip under the bar (and as much
+                # again to fade over) blurred and darkened to half; laid back over
+                # it through a mask that's solid under the bar, then fades out.
+                magick "$WALLPAPER" -resize "${w}x${h}^" -gravity center -extent "${w}x${h}" \
+                    -write mpr:base +delete \
+                    mpr:base -gravity "$gravity" -crop "${w}x$((band + fade))+0+0" +repage \
+                    -virtual-pixel mirror -blur "0x$((band / 3))" -modulate 50,110 \
+                    \( -size "${w}x${band}" xc:white -size "${w}x${fade}" gradient:white-black -append \
+                       $([[ $POSITION == bottom ]] && echo -flip) \) \
+                    -alpha off -compose CopyOpacity -composite \
+                    mpr:base +swap -gravity "$gravity" -compose over -composite \
+                    -quality 92 "$out.tmp.jpg" && mv "$out.tmp.jpg" "$out"
+            fi
+            [[ -f $out ]] && swaymsg output "$name" bg "$out" fill >/dev/null
+        done
+    ) &
+fi
+
+# ── 2. Six pills: things you look at on one side, things you click on the other
+# Info side, edge → clock: workspaces, system. Control side, edge → clock:
+# tray, controls, media. FLIPPED swaps which edge each side goes to. Each
+# side is listed edge → clock, which is how modules-left reads; on the
+# right it's reversed, since modules-right also renders left to right.
+# Inside a pill the order is always left to right and is never flipped.
+# Only the system and controls pills shuffle; volume and mic move as one
+# unit (volume first), and notifications stay last.
 INFO_ITEMS=("custom/cpu" memory "custom/gpu" disk battery)
 INFO_SHUFFLED=($(printf '%s\n' "${INFO_ITEMS[@]}" | shuf))
-INFO_GROUP=()
-for m in "${INFO_SHUFFLED[@]}"; do INFO_GROUP+=("\"$m\""); done
-INFO_GROUP+=('"sway/workspaces"')
-
-# Shuffled as units: volume and mic stay side by side and move together
-# among the others, volume always on the left. The control group is
-# reversed when it goes on the left (FLIPPED), so the pair is listed
-# mic-first then, to come out volume-first.
-if [[ $FLIPPED -eq 0 ]]; then AUDIO_PAIR="pulseaudio custom/mic"; else AUDIO_PAIR="custom/mic pulseaudio"; fi
-SLIDER_UNITS=("$AUDIO_PAIR" backlight)
+SLIDER_UNITS=("pulseaudio custom/mic" backlight)
 SLIDERS_SHUFFLED=($(printf '%s\n' "${SLIDER_UNITS[@]}" | shuf))   # word-split: flattens the units
-# Media leads the group (index 0 = closest to clock) — it should always be
-# the control-side module nearest the clock, whichever side it lands on.
-CONTROL_GROUP=('"custom/mpris-prev", "custom/mpris-now", "custom/mpris-next", "custom/cava"')
-for m in "${SLIDERS_SHUFFLED[@]}"; do CONTROL_GROUP+=("\"$m\""); done
-CONTROL_GROUP+=('"custom/notification"')
-CONTROL_GROUP+=('"tray"')
+CONTROLS=("${SLIDERS_SHUFFLED[@]}" "custom/notification")
+
+INFO_SIDE=('"group/pill-ws"' '"group/pill-system"')
+CONTROL_SIDE=('"group/pill-tray"' '"group/pill-controls"' '"group/pill-media"')
 
 join() {
     local out="" a
@@ -130,52 +174,62 @@ reverse() {
     for ((i = $#; i >= 1; i--)); do rev+=("${!i}"); done
     join "${rev[@]}"
 }
+quoted() {  # custom/cpu memory -> "custom/cpu", "memory"
+    local q=() m
+    for m in "$@"; do q+=("\"$m\""); done
+    join "${q[@]}"
+}
 
 if [[ $FLIPPED -eq 0 ]]; then
-    MODULES_LEFT=$(reverse "${INFO_GROUP[@]}");    MODULES_RIGHT=$(join "${CONTROL_GROUP[@]}")
+    MODULES_LEFT=$(join "${INFO_SIDE[@]}");    MODULES_RIGHT=$(reverse "${CONTROL_SIDE[@]}")
 else
-    MODULES_LEFT=$(reverse "${CONTROL_GROUP[@]}"); MODULES_RIGHT=$(join "${INFO_GROUP[@]}")
+    MODULES_LEFT=$(join "${CONTROL_SIDE[@]}"); MODULES_RIGHT=$(reverse "${INFO_SIDE[@]}")
 fi
 
 # ── 3. Build runtime waybar config ───────────────────────────────────────
+# The patterns match the template's lines exactly (see config.jsonc).
 sed \
   -e "s/\"position\": \"[^\"]*\"/\"position\": \"$POSITION\"/" \
-  -e "s|\"modules-left\": \[\"sway/workspaces\", \"custom/cpu\", \"memory\", \"custom/gpu\", \"disk\", \"battery\"\]|\"modules-left\": [$MODULES_LEFT]|" \
-  -e "s|\"modules-right\": \[\"custom/mpris-prev\", \"custom/mpris-now\", \"custom/mpris-next\", \"custom/cava\", \"custom/mic\", \"pulseaudio\", \"backlight\", \"custom/notification\", \"tray\"\]|\"modules-right\": [$MODULES_RIGHT]|" \
+  -e "s|\"modules-left\": \[\"group/pill-ws\", \"group/pill-system\"\]|\"modules-left\": [$MODULES_LEFT]|" \
+  -e "s|\"modules-right\": \[\"group/pill-media\", \"group/pill-controls\", \"group/pill-tray\"\]|\"modules-right\": [$MODULES_RIGHT]|" \
+  -e "s|\"modules\": \[\"custom/cpu\", \"memory\", \"custom/gpu\", \"disk\", \"battery\"\]|\"modules\": [$(quoted "${INFO_SHUFFLED[@]}")]|" \
+  -e "s|\"modules\": \[\"pulseaudio\", \"custom/mic\", \"backlight\", \"custom/notification\"\]|\"modules\": [$(quoted "${CONTROLS[@]}")]|" \
+  -e "s/@LOOK@/$LOOK/g" -e "s/@CLICK@/$CLICK/g" \
   -e "s/∶/$CLOCK_SEP/g" \
   "$WAYBAR_TEMPLATE" > "$WAYBAR_RUNTIME"
 
-# ── 4. Build runtime CSS — gradient underline per module ──────────────────
-# Shades are assigned in the same order INFO_SHUFFLED/SLIDERS_SHUFFLED put
-# those modules on the bar, so the gradient actually reads as a smooth
-# sweep across each group instead of a scrambled set of unrelated shades.
-# The mpris cluster gets one shared shade across all four selectors,
-# rather than one slot per module, since it should read as one cell.
-css_id() {  # "custom/gpu" -> "#custom-gpu"; "pulseaudio#x" -> "#pulseaudio.x"
-    local name="$1"
-    if [[ "$name" == *"#"* ]]; then
-        echo "#${name%%#*}.${name##*#}"
-    else
-        echo "#${name//\//-}"
-    fi
-}
+# ── 4. Build runtime CSS ─────────────────────────────────────────────────
+# The pills keep 8px from the screen edge and 4px toward the windows (room
+# for their shadow), so their margin flips with the bar's edge.
+if [[ $POSITION == top ]]; then PILL_MARGIN="8px 0 4px 0"; else PILL_MARGIN="4px 0 8px 0"; fi
 {
-  # Keep base color variables (values don't matter much — overridden below)
+  # Panels (bar_css.theme_colors), the launcher and notifications read
+  # these two lines too; keep their format.
+  echo "@define-color look $LOOK;"
+  echo "@define-color click $CLICK;"
   cat "$COLORS_FILE"
   grep -v '@import' "$WAYBAR_CSS_TEMPLATE"
-  for i in "${!INFO_SHUFFLED[@]}"; do
-    echo "$(css_id "${INFO_SHUFFLED[$i]}") { border-bottom-color: ${INFO_COLORS[$i]}; }"
-  done
-  echo "#custom-mpris-prev, #custom-mpris-now, #custom-mpris-next, #custom-cava { border-bottom-color: ${CONTROL_COLORS[0]}; }"
-  for i in "${!SLIDERS_SHUFFLED[@]}"; do
-    echo "$(css_id "${SLIDERS_SHUFFLED[$i]}") { border-bottom-color: ${CONTROL_COLORS[$((i + 1))]}; }"
-  done
-  echo "#custom-notification { border-bottom-color: ${CONTROL_COLORS[4]}; }"
+  echo "#pill-ws, #pill-system, #pill-clock, #pill-media, #pill-controls, #pill-tray { margin: $PILL_MARGIN; }"
+  # bar-menu.py and pomodoro-panel.py read the clock colour from this line.
   echo "#custom-pomodoro { color: $ACCENT; }"
 } > "$WAYBAR_CSS_RUNTIME"
 
-# ── 5. Apply accent color to sway window borders ─────────────────────────
-swaymsg "client.focused $ACCENT #08080b #acb0d0 $ACCENT $ACCENT"
+# The launcher's colours (rofi/spotlight.rasi imports this). click-tint is
+# the click colour at 28%, since rasi can't fade a variable.
+echo "* { look: $LOOK; click: $CLICK; click-tint: ${CLICK}47; }" > "$ROFI_THEME_RUNTIME"
+
+# Notifications in the same colours: the two definitions, then the style.
+{
+  echo "@define-color look $LOOK;"
+  echo "@define-color click $CLICK;"
+  cat "$SWAYNC_CSS_TEMPLATE"
+} > "$SWAYNC_CSS_RUNTIME"
+
+[[ -n ${BURN_IN_DRY:-} ]] && exit 0
+
+# ── 5. Windows: outline the focused one in the click colour; SwayFX effects
+swaymsg "client.focused $CLICK #161226 #ececf4 $CLICK $CLICK"
+"$REPO/sway/scripts/fx.sh"
 
 # ── 6. Restart waybar ────────────────────────────────────────────────────
 # custom/cava is a continuous self-looping module (cava-viz.sh piping cava);
@@ -185,3 +239,16 @@ pkill -f cava-viz.sh
 pkill -x cava
 pkill -x waybar
 waybar -c "$WAYBAR_RUNTIME" -s "$WAYBAR_CSS_RUNTIME" &
+
+# ── 7. Restart the notification daemon with this boot's colours ─────────
+# (The old one must be gone first: it holds the notification D-Bus name.)
+swaync_pids() {
+    local p
+    for p in /proc/[0-9]*; do
+        [[ $(cat "$p/comm" 2>/dev/null) == swaync ]] && echo "${p#/proc/}"
+    done
+}
+old=$(swaync_pids)
+[[ -n $old ]] && kill $old 2>/dev/null
+for _ in $(seq 20); do [[ -z $(swaync_pids) ]] && break; sleep 0.1; done
+swaync -c "$HOME/.config/swaync/config.json" -s "$SWAYNC_CSS_RUNTIME" &

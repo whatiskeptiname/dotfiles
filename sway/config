@@ -27,7 +27,7 @@ exec_always gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita'
 
 # Windows Border
 # ── Tune these ──────────────────────────
-set $border_width  1
+set $border_width  2
 set $gaps_inner    10
 set $gaps_outer    1
 # ────────────────────────────────────────
@@ -43,9 +43,12 @@ smart_gaps off
 smart_borders off
 
 # Colors:              border    background  text      indicator  child_border
-client.focused          #7aa2f7 #08080b #acb0d0 #7aa2f7 #7aa2f7
-client.focused_inactive #787c99 #08080b #787c99 #787c99 #2a2a3d
-client.unfocused        #08080b #08080b #787c99 #08080b #08080b
+# The focused window gets a thin outline in the bar's "click" colour
+# (burn-in.sh sets it per boot; this one is the default); the others get
+# none, and under SwayFX are dimmed instead (sway/scripts/fx.sh).
+client.focused          #c49cff   #161226 #ececf4 #c49cff   #c49cff
+client.focused_inactive #00000000 #161226 #787c99 #00000000 #00000000
+client.unfocused        #00000000 #161226 #787c99 #00000000 #00000000
 client.urgent           #ff0000 #3b0000 #ffffff  #ff0000 #ff0000
 
 # Thick red box around urgent windows
@@ -259,7 +262,7 @@ bindsym $mod+Shift+Delete exec $HOME/.config/sway/scripts/powermenu.sh
 
 # Autostart
 exec copyq            # clipboard manager (tray)
-exec_always sh -c 'pkill -x swaync; swaync'  # notification daemon
+# swaync (notification daemon) is started by burn-in.sh, with this boot's colours
 exec swayosd-server   # OSD for volume/brightness
 # Track the active MPRIS player so bare `playerctl` doesn't read a stale
 # Stopped one. (No inline comments with commas: sway splits commands on them.)

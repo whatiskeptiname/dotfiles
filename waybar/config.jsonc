@@ -2,15 +2,36 @@
 {
     "layer": "top",
     "position": "top",
-    "height": 36,   // 30px cells + 6px headroom for the hover lift (style.css)
-    "spacing": 4,
+    "height": 46,   // 34px pills + 8px gap to the screen edge + 4px room for their shadow (style.css)
+    "spacing": 8,   // gap between pills
+    "margin-left": 10,
+    "margin-right": 10,
     // Restyle when the stylesheet changes, without restarting modules.
     // battery-pulse.sh relies on it to stop the low-battery pulse on click.
     "reload_style_on_change": true,
 
-    "modules-left": ["sway/workspaces", "custom/cpu", "memory", "custom/gpu", "disk", "battery"],
-    "modules-center": ["custom/pomodoro"],
-    "modules-right": ["custom/mpris-prev", "custom/mpris-now", "custom/mpris-next", "custom/cava", "custom/mic", "pulseaudio", "backlight", "custom/notification", "tray"],
+    // Six pills, one per kind of thing. burn-in.sh rewrites these three
+    // lines and the "modules" lines of pill-system and pill-controls (it
+    // matches them exactly, so keep each on one line as written).
+    "modules-left": ["group/pill-ws", "group/pill-system"],
+    "modules-center": ["group/pill-clock"],
+    "modules-right": ["group/pill-media", "group/pill-controls", "group/pill-tray"],
+
+    "group/pill-ws": { "orientation": "horizontal", "modules": ["sway/workspaces"] },
+    "group/pill-system": {
+        "orientation": "horizontal",
+        "modules": ["custom/cpu", "memory", "custom/gpu", "disk", "battery"]
+    },
+    "group/pill-clock": { "orientation": "horizontal", "modules": ["custom/pomodoro"] },
+    "group/pill-media": {
+        "orientation": "horizontal",
+        "modules": ["custom/mpris-prev", "custom/mpris-now", "custom/mpris-next", "custom/cava"]
+    },
+    "group/pill-controls": {
+        "orientation": "horizontal",
+        "modules": ["pulseaudio", "custom/mic", "backlight", "custom/notification"]
+    },
+    "group/pill-tray": { "orientation": "horizontal", "modules": ["tray"] },
 
     "sway/workspaces": {
         "disable-scroll": true,
@@ -78,7 +99,7 @@
     "custom/cpu": {
         "exec": "~/.config/waybar/scripts/cpu.sh",
         "return-type": "json",
-        "format": " {}",
+        "format": "<span color='@LOOK@'></span> {}",
         "interval": 1,
         "tooltip": true
     },
@@ -88,7 +109,7 @@
         "on-click": "~/.config/waybar/scripts/click.sh custom-gpu ~/.config/waybar/scripts/gpu.sh next",
         "signal": 8,
         "return-type": "json",
-        "format": "{icon} {text}",
+        "format": "<span color='@LOOK@'>{icon}</span> {text}",
         "format-icons": {
             "integrated": "󰌨",
             "dedicated": "󰾲"
@@ -98,13 +119,13 @@
     },
 
     "memory": {
-        "format": " {used:.1f}G",
+        "format": "<span color='@LOOK@'></span> {used:.1f}G",
         "tooltip-format": "{used:.1f}G used of {total:.1f}G ({percentage}%)",
         "interval": 1
     },
 
     "disk": {
-        "format": "󰋊 {free}",
+        "format": "<span color='@LOOK@'>󰋊</span> {free}",
         "tooltip-format": "{free} free of {total} ({percentage_free}%)",
         "path": "/"
     },
@@ -123,12 +144,12 @@
         // which undoes the time toggle that click made.
         // No format-charging/-discharging on purpose: a status format would
         // override format-alt and break the toggle.
-        "format": "{icon} {capacity}%",
-        "format-alt": "{icon} {capacity}% {time}",
-        "format-not-charging": "{icon} {capacity}%",
-        "format-plugged": "{icon} {capacity}%",
-        "format-full": "{icon} {capacity}%",
-        "format-unknown": "{icon} {capacity}%",
+        "format": "<span color='@LOOK@'>{icon}</span> {capacity}%",
+        "format-alt": "<span color='@LOOK@'>{icon}</span> {capacity}% {time}",
+        "format-not-charging": "<span color='@LOOK@'>{icon}</span> {capacity}%",
+        "format-plugged": "<span color='@LOOK@'>{icon}</span> {capacity}%",
+        "format-full": "<span color='@LOOK@'>{icon}</span> {capacity}%",
+        "format-unknown": "<span color='@LOOK@'>{icon}</span> {capacity}%",
         "format-time": "{H}∶{M:02}",
         "on-click": "~/.config/waybar/scripts/click.sh battery ~/.config/waybar/scripts/battery-pulse.sh off",
         "tooltip-format":              "On battery · drawing {power:.1f} W · {capacity}%\n{time} left\nHealth {health}% · {cycles} cycles",
@@ -149,7 +170,7 @@
 
     "backlight": {
         "device": "amdgpu_bl2",
-        "format": "{icon} {percent}%",
+        "format": "<span color='@CLICK@'>{icon}</span> {percent}%",
         "format-icons": ["󰃞", "󰃟", "󰃠"],
         // Click: a brightness slider (scripts/bar-menu.sh).
         "on-click": "~/.config/waybar/scripts/click.sh backlight ~/.config/waybar/scripts/bar-menu.sh light",
@@ -164,13 +185,13 @@
         // outputs add a Bluetooth mark after the icon. The mic cell
         // (scripts/mic.sh) is always a mic with a small device badge, so the
         // two cells never look alike.
-        "format": "{icon} {volume}%",
-        "format-muted": "{icon}",
+        "format": "<span color='@CLICK@'>{icon}</span> {volume}%",
+        "format-muted": "<span color='@CLICK@'>{icon}</span>",
         // At 0% (not muted) the cell gets the "zero" class: style.css greys
         // it out like muted, keeping the device icon and "0%".
         "states": { "audible": 1, "zero": 0 },
-        "format-bluetooth": "{icon}󰂯 {volume}%",
-        "format-bluetooth-muted": "{icon}󰂯",
+        "format-bluetooth": "<span color='@CLICK@'>{icon}󰂯</span> {volume}%",
+        "format-bluetooth-muted": "<span color='@CLICK@'>{icon}󰂯</span>",
         "format-icons": {
             // Outputs that misreport what they are, by exact sink name
             // (pactl get-default-sink); these keys win over the generic ones.

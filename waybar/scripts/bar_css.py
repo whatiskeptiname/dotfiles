@@ -12,10 +12,36 @@ battery-pulse.sh take for the same file.
 import fcntl
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
-RUNTIME_CSS = Path("/tmp/waybar-runtime.css")
+# Tests point this at a dry-run stylesheet (tests/nested-shot.sh).
+RUNTIME_CSS = Path(os.environ.get("WAYBAR_RUNTIME_CSS", "/tmp/waybar-runtime.css"))
+
+# This boot's colours, as burn-in.sh writes them into the stylesheet, and
+# what to use when it can't be read.
+THEME_LINES = {
+    "look": r"^@define-color look (#[0-9a-fA-F]{6});$",
+    "click": r"^@define-color click (#[0-9a-fA-F]{6});$",
+    "clock": r"^#custom-pomodoro \{ color: (#[0-9a-fA-F]{6}); \}$",
+}
+THEME_FALLBACKS = {"look": "#7dcfa8", "click": "#c49cff", "clock": "#f0c674"}
+
+
+def theme_colors(text=None):
+    """{"look", "click", "clock"} colours of this boot, from the stylesheet
+    text (read from RUNTIME_CSS when None); fallbacks for what's missing."""
+    if text is None:
+        try:
+            text = RUNTIME_CSS.read_text()
+        except OSError:
+            text = ""
+    out = {}
+    for key, pattern in THEME_LINES.items():
+        m = re.search(pattern, text, re.M)
+        out[key] = m.group(1) if m else THEME_FALLBACKS[key]
+    return out
 CSS_LOCK = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "waybar-css.lock"
 
 
@@ -28,6 +54,13 @@ def focused_output():
         return next((o["name"] for o in json.loads(out) if o.get("focused")), None)
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return None
+
+
+def hold_rule(selector, owner):
+    """The rule holding a cell where hover puts it (style.css: rest 4px/4px,
+    hover 2px/6px, with the hover highlight), tagged with its owner."""
+    return (f"{selector} {{ margin-top: 2px; margin-bottom: 6px; "
+            f"background-color: @hover-bg; }} /* held by {owner} */")
 
 
 def hold_lifted(cell, owner):
@@ -45,9 +78,7 @@ def hold_lifted(cell, owner):
             text = RUNTIME_CSS.read_text()
             kept = "\n".join(l for l in text.split("\n") if not l.endswith(mark))
             if cell:
-                kept = kept.rstrip("\n") + (
-                    f"\n{selector} {{ margin-top: 3px; margin-bottom: 3px; "
-                    f"background-color: mix(@vitals-bg, @fg, 0.16); }} {mark}\n")
+                kept = kept.rstrip("\n") + "\n" + hold_rule(selector, owner) + "\n"
             if kept != text:
                 with open(RUNTIME_CSS, "r+") as f:
                     f.write(kept)

@@ -41,7 +41,8 @@ for h in /sys/class/hwmon/hwmon*; do
     break
 done
 
-text="${total}%${temp:+ ${temp}°C}"
+# Temperature dimmed: the reading that matters is the usage.
+text="${total}%${temp:+ <span alpha='55%'>${temp}°C</span>}"
 class=
 [ -n "$temp" ] && (( temp >= CRITICAL )) && class=critical
 

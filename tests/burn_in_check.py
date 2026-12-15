@@ -1,0 +1,214 @@
+"""Checks the files burn-in.sh writes in dry mode (see burn-in-check.sh).
+
+Each argument is one run's directory. Checks that look at one run are
+functions taking a Run; checks across all runs (that the shuffle really
+varies) take the list. Prints "ok N runs" or the first failure, exit 1.
+"""
+
+import re
+import sys
+from pathlib import Path
+
+import json5
+
+MODULES = {
+    "sway/workspaces", "custom/cpu", "memory", "custom/gpu", "disk", "battery",
+    "custom/pomodoro",
+    "custom/mpris-prev", "custom/mpris-now", "custom/mpris-next", "custom/cava",
+    "custom/mic", "pulseaudio", "backlight", "custom/notification", "tray",
+}
+
+
+class Run:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.config = json5.loads((self.path / "waybar-runtime.jsonc").read_text())
+        self.css = (self.path / "waybar-runtime.css").read_text()
+
+    def placed(self):
+        """Every module name on the bar, groups expanded, in order."""
+        out = []
+
+        def expand(name):
+            if name.startswith("group/"):
+                for m in self.config[name]["modules"]:
+                    expand(m)
+            else:
+                out.append(name)
+
+        for key in ("modules-left", "modules-center", "modules-right"):
+            for name in self.config.get(key, []):
+                expand(name)
+        return out
+
+
+def check_every_module_once(run):
+    placed = run.placed()
+    missing = MODULES - set(placed)
+    extra = [m for m in set(placed) if placed.count(m) > 1 or m not in MODULES]
+    assert not missing, f"missing modules: {sorted(missing)}"
+    assert not extra, f"duplicated or unknown modules: {sorted(extra)}"
+
+
+def check_position(run):
+    assert run.config["position"] in ("top", "bottom"), run.config["position"]
+
+
+def check_clock_colour_line(run):
+    # bar-menu.py and pomodoro-panel.py read the clock colour from this line.
+    assert re.search(r"^#custom-pomodoro \{ color: #[0-9a-fA-F]{6}; \}$", run.css, re.M), \
+        "no '#custom-pomodoro { color: #RRGGBB; }' line"
+
+
+PILLS = {
+    "group/pill-ws": {"sway/workspaces"},
+    "group/pill-system": {"custom/cpu", "memory", "custom/gpu", "disk", "battery"},
+    "group/pill-clock": {"custom/pomodoro"},
+    "group/pill-media": {"custom/mpris-prev", "custom/mpris-now", "custom/mpris-next", "custom/cava"},
+    "group/pill-controls": {"pulseaudio", "custom/mic", "backlight", "custom/notification"},
+    "group/pill-tray": {"tray"},
+}
+INFO_SIDE = ["group/pill-ws", "group/pill-system"]                          # edge → clock
+CONTROL_SIDE = ["group/pill-tray", "group/pill-controls", "group/pill-media"]  # edge → clock
+
+
+def check_pill_groups(run):
+    for name, members in PILLS.items():
+        group = run.config[name]
+        assert set(group["modules"]) == members, f"{name}: {group['modules']}"
+        assert group.get("orientation") == "horizontal", f"{name} orientation"
+    media = run.config["group/pill-media"]["modules"]
+    assert media == ["custom/mpris-prev", "custom/mpris-now", "custom/mpris-next", "custom/cava"], media
+    controls = run.config["group/pill-controls"]["modules"]
+    assert controls[-1] == "custom/notification", controls
+    i = controls.index("pulseaudio")
+    assert controls[i + 1:i + 2] == ["custom/mic"], f"volume not directly left of mic: {controls}"
+
+
+def check_bar_geometry(run):
+    c = run.config
+    got = (c.get("height"), c.get("spacing"), c.get("margin-left"), c.get("margin-right"))
+    assert got == (46, 8, 10, 10), f"height/spacing/margins: {got}"
+
+
+def check_sides(run):
+    left, center, right = (run.config[k] for k in ("modules-left", "modules-center", "modules-right"))
+    assert center == ["group/pill-clock"], center
+    sides = {
+        "unflipped": (INFO_SIDE, CONTROL_SIDE[::-1]),
+        "flipped": (CONTROL_SIDE, INFO_SIDE[::-1]),
+    }
+    match = [k for k, (l, r) in sides.items() if (left, right) == (l, r)]
+    assert match, f"unexpected sides: left={left} right={right}"
+    run.side = match[0]
+
+
+def check_no_underlines(run):
+    assert "border-bottom-color" not in run.css, "underline colours still emitted"
+
+
+def check_pill_margin_follows_position(run):
+    rules = re.findall(r"^#pill-ws, #pill-system, #pill-clock, #pill-media, #pill-controls, #pill-tray "
+                       r"\{ margin: ([0-9px ]+); \}$", run.css, re.M)
+    want = "8px 0 4px 0" if run.config["position"] == "top" else "4px 0 8px 0"
+    assert rules == [want], f"pill margin rules {rules}, want [{want!r}] for {run.config['position']}"
+
+
+def check_click_jump_peaks_at_the_top(run):
+    m = re.search(r"@keyframes click-jump \{(.*?)\n\}", run.css, re.S)
+    assert m, "no click-jump keyframes"
+    assert re.search(r"30%\s*\{\s*margin-top: 0;\s*margin-bottom: 8px;", m.group(1)), m.group(1)
+
+
+def theme(run):
+    look = re.search(r"^@define-color look (#[0-9a-fA-F]{6});$", run.css, re.M)
+    click = re.search(r"^@define-color click (#[0-9a-fA-F]{6});$", run.css, re.M)
+    assert look and click, "missing '@define-color look/click #RRGGBB;' lines"
+    return look.group(1), click.group(1)
+
+
+def check_two_colours(run):
+    look, click = theme(run)
+    raw = (run.path / "waybar-runtime.jsonc").read_text()
+    assert "@LOOK@" not in raw and "@CLICK@" not in raw, "placeholders left in config"
+    assert f"<span color='{look}'>" in run.config["memory"]["format"], "memory icon not in look colour"
+    assert f"<span color='{click}'>" in run.config["pulseaudio"]["format"], "volume icon not in click colour"
+
+
+def check_muted_is_greyed_by_opacity(run):
+    m = re.search(r"#pulseaudio\.muted,\s*#pulseaudio\.zero,\s*#custom-mic\.muted,\s*"
+                  r"#custom-mic\.zero\s*\{([^}]*)\}", run.css)
+    assert m and "opacity: 0.45" in m.group(1) and "color" not in m.group(1), \
+        "muted/zero cells must use opacity (icons carry their own colour)"
+
+
+def check_font(run):
+    m = re.search(r"^\* \{([^}]*)\}", run.css, re.M)
+    assert m, "no * rule"
+    assert "font-family: 'Adwaita Sans', 'CaskaydiaCove Nerd Font Propo';" in m.group(1), m.group(1)
+    assert "font-size: 13px;" in m.group(1), m.group(1)
+
+
+def check_focused_workspace_tint(run):
+    m = re.search(r"#workspaces button\.focused \{([^}]*)\}", run.css)
+    assert m and "alpha(@look, 0.25)" in m.group(1), "focused workspace chip not tinted with look"
+
+
+def check_launcher_theme(run):
+    look, click = theme(run)
+    rasi = (run.path / "ui-theme.rasi").read_text()
+    # click-tint: the click colour at 28% (rasi can't fade a variable).
+    assert rasi == f"* {{ look: {look}; click: {click}; click-tint: {click}47; }}\n", repr(rasi)
+
+
+def check_notification_theme(run):
+    look, click = theme(run)
+    css = (run.path / "swaync-runtime.css").read_text()
+    head = css.split("\n")[:2]
+    assert head == [f"@define-color look {look};", f"@define-color click {click};"], head
+    assert "border-radius: 16px" in css, "notification cards not rounded 16px"
+
+
+def check_both_sides_occur(runs):
+    seen = {r.side for r in runs}
+    assert seen == {"unflipped", "flipped"}, f"only {seen} in {len(runs)} runs"
+
+
+def check_system_order_varies(runs):
+    orders = {tuple(r.config["group/pill-system"]["modules"]) for r in runs}
+    assert len(orders) >= 2, f"system pill order never changed: {orders}"
+
+
+PER_RUN = [check_every_module_once, check_position, check_clock_colour_line,
+           check_pill_groups, check_bar_geometry, check_sides,
+           check_no_underlines, check_pill_margin_follows_position, check_click_jump_peaks_at_the_top,
+           check_two_colours, check_muted_is_greyed_by_opacity, check_font, check_focused_workspace_tint,
+           check_launcher_theme, check_notification_theme]
+ACROSS_RUNS = [check_both_sides_occur, check_system_order_varies]
+
+
+def main(paths):
+    runs = []
+    for p in paths:
+        step = "load"
+        try:
+            run = Run(p)
+            for check in PER_RUN:
+                step = check.__name__
+                check(run)
+        except (AssertionError, KeyError, ValueError, OSError) as e:
+            print(f"FAIL: {Path(p).name}: {step}: {e}")
+            return 1
+        runs.append(run)
+    for check in ACROSS_RUNS:
+        try:
+            check(runs)
+        except AssertionError as e:
+            print(f"FAIL: {check.__name__}: {e}")
+            return 1
+    print(f"ok {len(runs)} runs")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

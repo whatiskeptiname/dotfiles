@@ -29,7 +29,7 @@ overrides=$(for k in "${!KIND[@]}"; do printf '%s\t%s\n' "$k" "${KIND[$k]}"; don
 emit() {
     local def json
     def=$(pactl get-default-source 2>/dev/null)
-    json=$(pactl -f json list sources 2>/dev/null | jq -c --arg n "$def" --argjson kinds "$overrides" '
+    json=$(pactl -f json list sources 2>/dev/null | jq -c --arg n "$def" --arg click "${BAR_CLICK:-#c49cff}" --argjson kinds "$overrides" '
         def badges: {
             laptop: "󰌢", headset: "󰋎", bluetooth: "󰂯",
             webcam: "󰖠", usb: "󰕓", share: "󱒃"
@@ -58,7 +58,9 @@ emit() {
             | ($s.volume | to_entries[0].value.value_percent // "?") as $vol
             # Like the volume cell: the level after the icon, icon only when
             # muted, greyed out (style.css) when muted or at 0%.
-            | { text: (cell($s.mute; badges[$kind]) + (if $s.mute then "" else " \($vol)" end)),
+            # The icon in the bar colour for things you click (from burn-in.sh).
+            | { text: ("<span color=\"\($click)\">" + cell($s.mute; badges[$kind]) + "</span>"
+                       + (if $s.mute then "" else " \($vol)" end)),
                 alt: $kind,
                 class: (if $s.mute then "muted" elif $vol == "0%" then "zero" else $kind end),
                 tooltip: "\($s.description | gsub("&"; "&amp;") | gsub("<"; "&lt;"))\n\(if $s.mute then "Muted" else "Mic: \($vol)" end)" }

@@ -96,6 +96,16 @@ Install swaync (notification center):
 sudo dnf install swaynotificationcenter
 ```
 
+Optional: SwayFX, a drop-in build of sway that adds rounded window corners,
+soft shadows, dimmed unfocused windows and blur behind the bar and menus.
+The config works on both; `sway/scripts/fx.sh` sends the extra settings only
+when SwayFX is running. It replaces sway, and takes effect at the next login:
+```bash
+sudo dnf copr enable swayfx/swayfx
+sudo dnf swap sway swayfx
+```
+To go back to plain sway: `sudo dnf swap swayfx sway`.
+
 Install cava (audio spectrum visualizer, feeds the waybar mpris cell):
 ```bash
 sudo dnf install cava
@@ -163,6 +173,21 @@ ln -s ~/Documents/self/dotfiles/waybar/scripts      ~/.config/waybar/scripts
 
 `colors/` and `scripts/` are linked as whole directories, so new waybar scripts
 need no extra symlink.
+
+Launcher (rofi) and notifications (swaync), in the same style as the bar:
+
+```bash
+mkdir -p ~/.config/rofi
+ln -s ~/Documents/self/dotfiles/rofi/config.rasi    ~/.config/rofi/config.rasi
+ln -s ~/Documents/self/dotfiles/rofi/spotlight.rasi ~/.config/rofi/spotlight.rasi
+mkdir -p ~/.config/swaync
+ln -s ~/Documents/self/dotfiles/swaync/config.json  ~/.config/swaync/config.json
+```
+
+Their colours follow the bar's, which change every boot: `burn-in.sh` writes
+them to `~/.cache/ui-theme.rasi` for rofi, and builds swaync's stylesheet
+(`/tmp/swaync-runtime.css`, from `swaync/style.css`) before starting swaync
+itself, so `sway/config` doesn't start swaync.
 
 ### 6. Symlink starship config
 
@@ -276,20 +301,18 @@ Lock · Shutdown · Reboot · Suspend · Exit Sway
 Runs on every sway start/reload and randomizes:
 - **Wallpaper** — picks randomly from `wallpapers/` (the openly licensed ones from KDE and GNOME are credited in `wallpapers/CREDITS.md`)
 - **Waybar position** — top or bottom
-- **Module layout** — the clock (with the pomodoro timer) always sits alone in the
-  center (pixel-centered on the bar); read-only sensors (cpu, memory, gpu, disk, battery) group
-  with the workspace switcher on one side, while things you interact with (volume,
-  brightness, mic, media transport, notification, tray) group on the other — which
-  physical side gets which group flips each boot. Workspaces and tray are always
-  the outermost module on their side; the rest of each group, including media, is
-  always the one closest to the clock. Sensors are shuffled within their group for
-  extra pixel variation; media/notification/tray always keep their fixed order.
-- **Accent colors** — a two-hue gradient theme: one hue for the sensor side, a
-  second hue 140° away for the control side, each rendered as a lightness sweep
-  from darker at the edge to lighter toward the clock. The clock takes the hue
-  exactly between the two. The hue pair rotates from a fixed pool each boot
-  (rotate-before-repeat, so all pairs cycle before any repeat).
-- **Window border color** — matches the clock's blended accent color
+- **Module layout** — six frosted pills, one per kind of thing: workspaces,
+  system (cpu, memory, gpu, disk, battery), the clock (with the pomodoro timer,
+  always centred), media, controls (volume, mic, brightness, notifications) and
+  the tray. The things you only look at sit on one side, the things you click
+  on the other, and which physical side gets which flips each boot. Workspaces
+  and tray are always outermost, media always next to the clock. The system
+  and controls pills shuffle their order (volume and mic stay together).
+- **Colors** — two per boot: one for the icons of things you look at, one
+  140° around the colour wheel for things you click; the clock takes the hue
+  between the two. The pair rotates from a fixed pool (all pairs cycle before
+  any repeats). The launcher, notifications, menus and the focused window's
+  outline use the same colours.
 
 ### Clock & Pomodoro (waybar, center — `waybar/scripts/pomodoro.sh`)
 One cell is both the clock and a pomodoro timer.
