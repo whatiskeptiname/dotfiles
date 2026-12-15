@@ -1,8 +1,7 @@
 #!/bin/bash
-# tablet.sh [toggle|on|off|status|restart|setup] — an Android tablet as a
-# second screen over Wi-Fi. Mod+Shift+t toggles it; the display settings
-# (Mod+Shift+p, "Tablet screen") turn it on and off and set the password and
-# quality.
+# tablet.sh on|off|status|restart|setup — an Android tablet as a second
+# screen over Wi-Fi. The display settings (Mod+Shift+p, "Tablet screen") run
+# it to turn it on and off, and set the password and quality.
 #
 # On: sway makes a virtual screen right of the others and wayvnc streams it.
 # The tablet connects with a VNC app (AVNC) to this laptop's address, port
@@ -104,15 +103,13 @@ on() {
     notify "Tablet screen on" "In AVNC: ${ip:-this laptop}, port $PORT, user tablet.\nThe password is in the display settings (Mod+Shift+p)."
 }
 
-case ${1:-toggle} in
-    toggle)
-        # (A stream that died leaves its virtual screen behind: that goes first.)
-        if running; then cleanup; notify "Tablet screen off"; else cleanup; on; fi ;;
+case $1 in
+    # (A stream that died leaves its virtual screen behind: that goes first.)
     on)      running || { cleanup; on; } ;;
     off)     cleanup ;;
     status)  running && echo on || echo off ;;
     restart) running && [[ -f $OUTF ]] && { stop_stream; start_stream "$(cat "$OUTF")"; } ;;
     setup)   setup ;;
-    *)       echo "usage: $0 [toggle|on|off|status|restart|setup]" >&2; exit 1 ;;
+    *)       echo "usage: $0 on|off|status|restart|setup" >&2; exit 1 ;;
 esac
 exit 0

@@ -14,8 +14,8 @@ scale, orientation and (where the screen has them) adaptive sync and HDR,
 or turn it off. "Multiple displays" switches between extending across
 every screen, duplicating screen 1 on the others (with wl-mirror) and
 showing only on one. Every change applies at once and asks "Keep these
-display settings?": unless kept within 15 s it goes back, as it does if the
-window closes first. More changes meanwhile restart the 15 s, and going
+display settings?": unless kept within 7 s it goes back, as it does if the
+window closes first. More changes meanwhile restart the 7 s, and going
 back undoes them all, to the settings last kept.
 
 Settings are remembered per screen (make, model and serial, so another
@@ -54,7 +54,7 @@ WAYVNC = Path.home() / ".config/wayvnc"  # tablet.sh's keys, password, quality
 QUALITIES = [("1600x1068", 1, "Fast · 1600 × 1068"),
              ("2400x1602", 1.5, "Balanced · 2400 × 1602"),
              ("3200x2136", 2, "Sharp · 3200 × 2136")]
-KEEP_SECONDS = 15
+KEEP_SECONDS = 7
 
 SCALES = [1, 1.25, 1.5, 1.75, 2, 2.5, 3]
 ORIENTATIONS = [("normal", "Landscape"), ("90", "Portrait"),
@@ -195,6 +195,7 @@ def save(screens, duplicate=None):
     for key, s in sorted(state["outputs"].items()):
         e = dict(s, id=key, active=True, mode=tuple(s["mode"]))
         lines.append(command(e).replace(" enable", "", 1))
+    OUTPUTS.parent.mkdir(parents=True, exist_ok=True)
     OUTPUTS.write_text("\n".join(lines) + "\n")
 
 
@@ -514,7 +515,10 @@ class Window(Gtk.ApplicationWindow):
         self.set_child(outer)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10,
                       margin_top=18, margin_bottom=18, margin_start=20, margin_end=20)
-        outer.set_child(box)
+        # Drag any empty part (background, headings, text) to move the
+        # window, not just sway's title bar. Controls keep their own drags.
+        handle = Gtk.WindowHandle(child=box)
+        outer.set_child(handle)
         box.append(Gtk.Label(label="Display", xalign=0, css_classes=["heading"]))
         box.append(Gtk.Label(label="Drag the screens to arrange them. Click one to change its settings.",
                              xalign=0, wrap=True, css_classes=["hint"]))
@@ -586,7 +590,7 @@ class Window(Gtk.ApplicationWindow):
             self.stop_countdown()  # plugged/unplugged: start over from what's there
             self.confirmed = copy.deepcopy((fresh, self.duplicate))
         self.screens = fresh
-        self.update_tablet()  # Mod+Shift+t may have turned it on or off
+        self.update_tablet()  # the stream may have stopped or started
         if self.current() is None:
             self.selected = next((e["id"] for e in fresh if e["active"]), fresh[0]["id"] if fresh else None)
         self.rebuild()
@@ -594,7 +598,7 @@ class Window(Gtk.ApplicationWindow):
 
     def subscribe(self):
         self.refresh_pending = None
-        self.events = Gio.Subprocess.new(["swaymsg", "-r", "-m", "-t", "subscribe", '["output"]'],
+        self.events = Gio.Subprocess.new(["swaymsg", "-r", "-m", "-t", "subscribe", '["output", "workspace"]'],
                                          Gio.SubprocessFlags.STDOUT_PIPE)
         self.lines = Gio.DataInputStream.new(self.events.get_stdout_pipe())
         self.lines.read_line_async(GLib.PRIORITY_DEFAULT, None, self.on_event)
@@ -605,6 +609,15 @@ class Window(Gtk.ApplicationWindow):
         except GLib.Error:
             return
         if line is None:
+            return
+        try:
+            event = json.loads(line)
+        except ValueError:
+            event = {}
+        if "current" in event:  # a workspace event, not an output one
+            if event.get("change") == "focus":
+                self.follow((event.get("current") or {}).get("output"))
+            stream.read_line_async(GLib.PRIORITY_DEFAULT, None, self.on_event)
             return
         if self.refresh_pending:
             GLib.source_remove(self.refresh_pending)
@@ -631,6 +644,17 @@ class Window(Gtk.ApplicationWindow):
         elif not self.countdown:
             self.confirmed = copy.deepcopy((self.screens, self.duplicate))
         self.rebuild()
+
+    def follow(self, output):
+        """While a change waits for Keep, come along to the screen you switch
+        to (sticky already keeps it on every workspace of its own), so the
+        buttons stay in front of you. Not to the tablet's screen, which may
+        not be watched."""
+        if not self.countdown or not output or output == tablet_output():
+            return
+        if self.duplicate:  # the others show a copy of screen 1 over everything
+            return
+        run([f'[app_id="{APP_ID}"] move container to output "{output}"'])
 
     def start_countdown(self):
         self.stop_countdown()
@@ -784,7 +808,7 @@ class Window(Gtk.ApplicationWindow):
         t = self.tablet
         t.append(Gtk.Label(label="Tablet screen", xalign=0, css_classes=["section"]))
         t.append(Gtk.Label(label="An Android tablet as an extra screen over Wi-Fi, through a VNC "
-                                 "app such as AVNC. Mod+Shift+t also turns it on and off.",
+                                 "app such as AVNC.",
                            xalign=0, wrap=True, css_classes=["hint"]))
         self.tablet_syncing = False
         self.tablet_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
@@ -987,7 +1011,10 @@ class Window(Gtk.ApplicationWindow):
                 return e
         return None
 
-    def on_drag_begin(self, _gesture, px, py):
+    def on_drag_begin(self, gesture, px, py):
+        # Drags in here are the canvas's, also between the boxes: a near miss
+        # on a screen mustn't move the window (the WindowHandle around it).
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
         e = self.hit(px, py)
         if e is None:
             return
@@ -1058,7 +1085,11 @@ class App(Gtk.Application):
         tries = [20]
 
         def move():  # a new window reaches sway a moment after present()
-            errors = run([f'[app_id="{APP_ID}"] move container to output "{target}"',
+            # Sticky (also a rule in sway/config): it stays in view on every
+            # workspace, so a change waiting for Keep isn't left out of sight.
+            errors = run([f'[app_id="{APP_ID}"] floating enable',
+                          f'[app_id="{APP_ID}"] sticky enable',
+                          f'[app_id="{APP_ID}"] move container to output "{target}"',
                           f'[app_id="{APP_ID}"] focus'])
             tries[0] -= 1
             return bool(errors) and tries[0] > 0

@@ -245,10 +245,9 @@ bindsym $mod+o exec thunar
 # and orientation (Win+P on Windows; also in the brightness menu)
 bindsym $mod+Shift+p exec $HOME/.config/sway/scripts/displays.py
 bindsym XF86Display exec $HOME/.config/sway/scripts/displays.py
-for_window [app_id="dotfiles.Displays"] floating enable
-
-# The tablet as a second screen over Wi-Fi (VNC), on or off
-bindsym $mod+Shift+t exec $HOME/.config/sway/scripts/tablet.sh
+# Sticky: it stays in view on every workspace, so a change waiting for
+# "Keep" can't be left behind out of sight
+for_window [app_id="dotfiles.Displays"] floating enable, sticky enable
 
 # Lock the screen
 bindsym $mod+Escape exec $HOME/.config/sway/scripts/lock.sh

@@ -37,7 +37,7 @@ Sway + Waybar setup on Fedora (Wayland). Includes a legacy i3 + polybar config i
 | `pavucontrol` | GUI mixer — clicking the waybar volume icon opens its Output Devices tab |
 | `brightnessctl` | Brightness control |
 | `swayosd` | On-screen display for volume/brightness/mic |
-| `wayvnc` | Streams the tablet's virtual screen (`Mod+Shift+t`) |
+| `wayvnc` | Streams the tablet's virtual screen (display settings → Tablet screen) |
 | `wl-mirror` | "Duplicate" in the display settings (`Mod+Shift+p`): a live copy of the laptop screen on the others |
 | `swaync` | Notification center daemon |
 | `libnotify` / `notify-send` | Popups for focus mode (DND), pomodoro phase changes and low battery |
@@ -251,7 +251,6 @@ Log out and select **Sway** from your display manager, or run `sway` from a TTY.
 | `Mod+n` | Toggle notification center (swaync) |
 | `Mod+Shift+n` | Toggle focus mode (mute all notifications / DND) |
 | `Mod+Shift+p` | Display settings: arrange screens, resolution, refresh rate, scale, orientation |
-| `Mod+Shift+t` | Tablet as a second screen over Wi-Fi, on/off (settings in `Mod+Shift+p`) |
 | `Mod+Shift+s` | Screenshot — select region → annotate (grim+slurp+swappy) |
 | `Mod+Escape` | Lock the screen |
 | `Mod+Shift+Delete` | Power menu (rofi) |
@@ -392,9 +391,13 @@ screen.
   the others, or show only on one.
 
 Every change, moving a screen included, applies at once and asks "Keep these
-display settings?". Unless you keep it within 15 seconds, or if the window
-closes first, it goes back. Further changes in the meantime restart the 15
+display settings?". Unless you keep it within 7 seconds, or if the window
+closes first, it goes back. Further changes in the meantime restart the 7
 seconds, and going back undoes all of them, to the settings you last kept.
+Move the window by dragging any empty part of it (or its title bar). It is
+sticky (it stays in view on every workspace), and while a
+change waits for Keep it follows you to whichever screen you switch to, so
+the buttons can't be left out of sight.
 
 Settings are saved per monitor (make, model and serial), so a different
 monitor on the same HDMI port keeps its own. They go to
@@ -418,9 +421,9 @@ anything moved onto the copied screen sits behind the copy.
 
 ### Tablet as a Second Screen (`sway/scripts/tablet.sh`)
 
-An Android tablet as an extra screen over Wi-Fi. Turn it on and off with
-`Mod+Shift+t` or in the display settings (`Mod+Shift+p`, "Tablet screen"),
-which also show the address to connect to and set the password and quality.
+An Android tablet as an extra screen over Wi-Fi. Turn it on and off in the
+display settings (`Mod+Shift+p`, "Tablet screen"), which also show the
+address to connect to and set the password and quality.
 sway makes a virtual screen (labelled "Tablet") to the right of the others,
 and `wayvnc` streams just that screen, pointer included. Move windows and
 workspaces onto it like any monitor; drag it elsewhere in the display
