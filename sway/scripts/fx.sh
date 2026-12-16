@@ -26,6 +26,7 @@ fx shadow_blur_radius 10
 if [[ ${1:-top} == bottom ]]; then fx shadow_offset 0 -4; else fx shadow_offset 0 4; fi
 fx shadow_color '#00000070'
 fx default_dim_inactive 0.12
+fx animation_duration_ms 160   # windows open and close with a short, subtle animation
 fx dim_inactive_colors.unfocused '#000000FF'
 fx blur enable
 fx blur_passes 2

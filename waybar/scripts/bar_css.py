@@ -56,6 +56,26 @@ def focused_output():
         return None
 
 
+# The bar's panels (menus, pomodoro) pop in: a fade from nothing and a
+# grow from 96%, quick enough not to be in the way.
+POP_CSS = """
+@keyframes pop-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to   { opacity: 1; transform: none; }
+}
+.panel.pop { animation: pop-in 140ms ease-out; }
+"""
+
+
+def replay_pop(widget):
+    """Play the pop-in (POP_CSS) again as the panel shows: GTK starts a CSS
+    animation when its class appears, so take the class off and put it
+    back on the next turn of the main loop."""
+    from gi.repository import GLib
+    widget.remove_css_class("pop")
+    GLib.idle_add(lambda: widget.add_css_class("pop") or False)
+
+
 def menu_start(pointer_x, menu_width, output_width, margin=10):
     """Left edge for a menu centred under the pointer, kept on screen."""
     left = round(pointer_x - menu_width / 2)

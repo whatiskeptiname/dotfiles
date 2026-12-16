@@ -45,7 +45,7 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as LayerShell  # noqa: E402
 
-from bar_css import hold_lifted, theme_colors  # noqa: E402  (next to this script)
+from bar_css import POP_CSS, hold_lifted, replay_pop, theme_colors  # noqa: E402  (next to this script)
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE / "pomodoro.sh"
@@ -254,7 +254,7 @@ class Panel(Gtk.ApplicationWindow):
         css = CSS
         for name, value in palette().items():
             css = css.replace("{" + name + "}", value)
-        self.provider.load_from_string(css)
+        self.provider.load_from_string(css + POP_CSS)
         at_bottom, bar_height = bar_geometry()
         box = self.panel
         if at_bottom:
@@ -278,6 +278,7 @@ class Panel(Gtk.ApplicationWindow):
             self.ticker = GLib.timeout_add(1000, lambda: self.refresh() is not None)
         self.entered = False
         self.present()
+        replay_pop(self.panel)
 
     def hide_panel(self):
         for spin in self.spins.values():

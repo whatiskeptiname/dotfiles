@@ -60,7 +60,7 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as LayerShell  # noqa: E402
 
-from bar_css import controls_on_right, hold_lifted, menu_start, theme_colors  # noqa: E402  (next to this script)
+from bar_css import POP_CSS, controls_on_right, hold_lifted, menu_start, replay_pop, theme_colors  # noqa: E402  (next to this script)
 
 HERE = Path(__file__).resolve().parent
 COLORS = HERE.parent / "colors" / "colors.dark.css"
@@ -393,7 +393,7 @@ class Panel(Gtk.ApplicationWindow):
         css = CSS
         for name, value in palette().items():
             css = css.replace("{" + name + "}", value)
-        self.provider.load_from_string(css)
+        self.provider.load_from_string(css + POP_CSS)
 
         box = self.panel
         bar_height = int(config.get("height", 30))
@@ -421,6 +421,7 @@ class Panel(Gtk.ApplicationWindow):
         hold_lifted(CELLS[direction], "bar-menu")
         if self.get_visible() and self.pointer_x is not None:
             self.place(self.pointer_x)
+            replay_pop(self.panel)
         else:
             self.place(None, config)
             self.panel.set_opacity(0)
@@ -607,6 +608,7 @@ class Panel(Gtk.ApplicationWindow):
         if self.placing:
             self.placing = False
             self.panel.set_opacity(1)
+            replay_pop(self.panel)  # in place: pop in
         return False
 
     def on_key(self, _ctl, keyval, *_):

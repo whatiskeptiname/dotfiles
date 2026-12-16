@@ -32,5 +32,8 @@ done
 if [ "$fx" = swayfx ]; then
     grep -qsx "shadow_offset 0 4" "$out/top.log" || { echo "FAIL: bar on top: shadows don't fall downward"; exit 1; }
     grep -qsx "shadow_offset 0 -4" "$out/bottom.log" || { echo "FAIL: bar at the bottom: shadows don't fall upward"; exit 1; }
+    # Windows open and close with a short animation: there, not slow.
+    ms=$(sed -n 's/^animation_duration_ms \([0-9]*\)$/\1/p' "$out/top.log" 2>/dev/null)
+    [[ -n $ms ]] && (( ms > 0 && ms <= 250 )) || { echo "FAIL: window open/close animation '${ms:-none}' (want 1-250 ms)"; exit 1; }
 fi
 echo "ok fx ($fx)"
