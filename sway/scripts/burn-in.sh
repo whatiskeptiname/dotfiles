@@ -53,43 +53,11 @@ echo "$IDX" >> "$STATE_FILE"
 
 HUE_INFO=${ANCHOR_HUES[$IDX]}
 
-# 5 info shades + 5 control shades + 1 clock color (info/control's blend)
-read -ra THEME_COLORS <<< "$(python3 -c "
-import colorsys, sys
-
-def avoid_red(h):  # nudge away from 0/360 — reserved for urgent windows
-    h %= 360
-    return (h + 40) % 360 if (h < 15 or h > 345) else h
-
-h_info_deg = float(sys.argv[1])
-# Control sits 140° from info — enough contrast to read as a distinct
-# family without being an exact complement, which would always RGB-blend
-# to flat gray. Clock takes the hue exactly between the two.
-h_control_deg = avoid_red(h_info_deg + 140)
-h_clock_deg = avoid_red(h_info_deg + 70)
-h_info, h_control, h_clock = h_info_deg / 360, h_control_deg / 360, h_clock_deg / 360
-
-def shade(h, l, s=0.62):
-    r, g, b = colorsys.hls_to_rgb(h, l, s)
-    return '#%02x%02x%02x' % (round(r * 255), round(g * 255), round(b * 255))
-
-n_info, n_control = 5, 5
-info = [shade(h_info, 0.72 - i * 0.32 / (n_info - 1)) for i in range(n_info)]
-control = [shade(h_control, 0.72 - i * 0.32 / (n_control - 1)) for i in range(n_control)]
-clock = shade(h_clock, 0.62, 0.68)
-# Each bar cell its own shade: a few degrees of hue apart at the brightest
-# lightness, so neighbouring cells are told apart but each side still
-# reads as one colour (5 system cells, 4 controls).
-# The whole range slides away from red (15..345 stays clear) rather than
-# one step jumping out of the family.
-def steps(centre, offsets):
-    centre = min(max(centre % 360, 15 - min(offsets)), 345 - max(offsets))
-    return [shade((centre + d) / 360, 0.72) for d in offsets]
-info_cells = steps(h_info_deg, (-16, -8, 0, 8, 16))
-control_cells = steps(h_control_deg, (-12, -4, 4, 12))
-
-print(' '.join(info + control + [clock] + info_cells + control_cells))
-" "$HUE_INFO")"
+# The bar's colours from the hue: 5 info shades, 5 control shades, the
+# clock's colour (between the two), then a shade per cell (5 info, 4
+# control). desk theme (rust/src/theme.rs) does the maths.
+read -ra THEME_COLORS <<< "$("$REPO/waybar/scripts/desk" theme "$HUE_INFO")"
+(( ${#THEME_COLORS[@]} == 20 )) || { echo "burn-in.sh: desk theme failed (build rust/)" >&2; exit 1; }
 
 INFO_COLORS=("${THEME_COLORS[@]:0:5}")
 CONTROL_COLORS=("${THEME_COLORS[@]:5:5}")
