@@ -22,7 +22,8 @@
 #   scrolls  30 scroll steps in 3 s, minus 5 s idle: CPU per step
 # What it can't see: the graphics card's share of the effects (blur, mostly).
 #
-# Each ref is unpacked with git archive (no checkout). Its bar is built by
+# Each ref is unpacked with git archive (no checkout); refs with the Rust
+# program (rust/) get it built there (cargo). Its bar is built by
 # tests/dry-run.sh if it has one; older refs (before the dry run existed)
 # get a copy of their burn-in.sh with every live side effect removed
 # (wallpaper, border colours, restarting the bar, ~/.cache): the script
@@ -61,6 +62,9 @@ build() {  # $1 ref, $2 dir → $2/src (the ref's files), $2/rt (its bar), $2/cl
     local ref=$1 d=$2
     mkdir -p "$d/src" "$d/rt"
     git -C "$repo" archive "$ref" | tar -x -C "$d/src" || return 1
+    if [[ -f $d/src/rust/Cargo.toml ]]; then   # the desk program: built, not in git
+        cargo build -q --release --manifest-path "$d/src/rust/Cargo.toml" || return 1
+    fi
     if [[ -x $d/src/tests/dry-run.sh ]]; then
         BURN_IN_POSITION=top "$d/src/tests/dry-run.sh" "$d/rt" > /dev/null || return 1
     else

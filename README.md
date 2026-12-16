@@ -85,6 +85,13 @@ sudo dnf install sway waybar swaylock swayidle rofi kitty thunar jq libnotify \
   xdg-desktop-portal-wlr xdg-desktop-portal-gtk
 ```
 
+Build `desk`, the Rust program behind the bar's cells (`rust/`; the bar runs it
+through the `waybar/scripts/desk` link). Build again after changing `rust/`:
+```bash
+sudo dnf install rust cargo gtk4-devel gtk4-layer-shell-devel pulseaudio-libs-devel
+cargo build --release --manifest-path rust/Cargo.toml
+```
+
 Install swayosd (Wayland OSD for volume/brightness):
 ```bash
 sudo dnf copr enable mochaa/swayosd
@@ -364,10 +371,12 @@ One cell is both the clock and a pomodoro timer.
 - The timer keeps its state in `$XDG_RUNTIME_DIR`, so it survives the waybar
   restarts `burn-in.sh` does on every sway reload
 
-### CPU & GPU Cells (`waybar/scripts/cpu.sh`, `gpu.sh`)
+### CPU & GPU Cells (`desk cpu`, `waybar/scripts/gpu.sh`)
 - **CPU** — usage and temperature in one cell (`12% 45°C`), like the GPU cell
   (`usage% VRAM temp`). The temperature is the CPU's own sensor (k10temp Tctl);
-  the cell turns red at 80 °C. Hover: total usage, average clock, fans, per-core usage
+  the cell turns red at 80 °C. Hover: total usage, average clock, fans, per-core usage.
+  `desk cpu` runs as long as the bar does and updates the cell each second, so
+  waybar doesn't start a script every second
 - **GPU** — click cycles which GPU the cell shows (at once, from the last stats; fresh ones follow within 2 s); hover lists every GPU
 - **Fans** — both tooltips end with `Fans: X · Y RPM` (or `Fans: off`), from
   `waybar/scripts/fans.sh`. It reads the `lenovo_wmi_other` hwmon sensor; `yogafan`

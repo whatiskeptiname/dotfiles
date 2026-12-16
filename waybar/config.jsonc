@@ -102,13 +102,15 @@
         "tooltip": true
     },
 
-    // Script instead of the built-in cpu module: shows usage and temperature
-    // in one cell like custom/gpu, and the tooltip can include the fans.
+    // desk cpu instead of the built-in cpu module: shows usage and
+    // temperature in one cell like custom/gpu, and the tooltip can include
+    // the fans. It runs as long as the bar does and prints each second
+    // (no "interval": waybar doesn't start a script every second).
     "custom/cpu": {
-        "exec": "~/.config/waybar/scripts/cpu.sh",
+        "exec": "~/.config/waybar/scripts/desk cpu",
         "return-type": "json",
         "format": "<span color='@LOOK1@'></span> {}",
-        "interval": 1,
+        "restart-interval": 5,
         "tooltip": true
     },
 
