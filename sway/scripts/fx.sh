@@ -22,9 +22,11 @@ fx() {
 }
 
 fx shadows enable
-fx shadow_blur_radius 10
-if [[ ${1:-top} == bottom ]]; then fx shadow_offset 0 -4; else fx shadow_offset 0 4; fi
-fx shadow_color '#00000070'
+# Window shadows: a faint, tight edge (6px, a fifth black), just enough to
+# lift a window off the wallpaper, falling 2px away from the bar.
+fx shadow_blur_radius 6
+if [[ ${1:-top} == bottom ]]; then fx shadow_offset 0 -2; else fx shadow_offset 0 2; fi
+fx shadow_color '#00000033'
 fx default_dim_inactive 0.12
 fx animation_duration_ms 160   # windows open and close with a short, subtle animation
 fx dim_inactive_colors.unfocused '#000000FF'

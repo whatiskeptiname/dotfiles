@@ -37,4 +37,10 @@ def test_panel_and_notification_shadows_are_small():
 def test_window_shadow_is_small():
     fx = (REPO / "sway/scripts/fx.sh").read_text()
     radius = int(re.search(r"shadow_blur_radius (\d+)", fx).group(1))
-    assert radius <= 12, f"SwayFX window shadow radius {radius}"
+    assert radius <= 6, f"SwayFX window shadow radius {radius}"
+    # Faint: at most a quarter black.
+    alpha = int(re.search(r"shadow_color '#[0-9a-fA-F]{6}([0-9a-fA-F]{2})'", fx).group(1), 16)
+    assert alpha <= 0x40, f"SwayFX window shadow alpha {alpha / 255:.2f}"
+    # Barely offset: 2px away from the bar.
+    for dy in re.findall(r"shadow_offset 0 (-?\d+)", fx):
+        assert abs(int(dy)) <= 2, f"SwayFX window shadow offset {dy}"
