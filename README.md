@@ -512,7 +512,7 @@ Run by Claude Code's `Stop` and `Notification` hooks:
 ### Music Cell (waybar, beside the clock)
 Visible whenever a player is **Playing** or **Paused** — only disappears when fully stopped:
 - **Prev / next** — dedicated buttons, `playerctl previous`/`next`
-- **Now playing** — scrolling marquee (artist - title), icon swaps play/pause with real status
+- **Now playing** — scrolling marquee (artist - title), icon swaps play/pause with real status. The cell is a fixed 14 character slots wide (monospace, padded), so it never changes width with the title; wider scripts (CJK, emoji) are cut with an ellipsis
 - **Click the track name** — toggles play/pause (`playerctl play-pause`)
 - **Cava spectrum visualizer** — 8-bar rainbow histogram driven by real audio (`waybar/scripts/cava-viz.sh`, config in `cava/`)
 - Always the module closest to the clock, whichever physical side it lands on (see OLED Burn-in Prevention above)

@@ -7,6 +7,15 @@ SEP="   "
 ICON_PLAYING="󰐊"
 ICON_PAUSED="󰏤"
 
+# The cell's text and tooltip are Pango markup, so &, < and > are escaped
+# (quoted replacements: bash 5.2 reads a bare & in one as the match); then
+# made safe for a JSON string. Built here, not by jq: this runs 5×/s.
+markup() { local s=${1//'&'/'&amp;'}; s=${s//'<'/'&lt;'}; printf '%s' "${s//'>'/'&gt;'}"; }
+json() { local s=${1//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\n'/\\n}; printf '%s' "${s//$'\t'/ }"; }
+emit() {  # text, tooltip
+    printf '{"text":"%s","tooltip":"%s"}\n' "$(json "$1")" "$(json "$2")"
+}
+
 status=""
 text=""
 offset=0
@@ -22,7 +31,7 @@ while true; do
     tick=$(( (tick + 1) % 10000 ))
 
     if [ "$status" != Playing ] && [ "$status" != Paused ]; then
-        printf '\n'
+        emit "" ""
         offset=0
         sleep 0.2
         continue
@@ -32,7 +41,7 @@ while true; do
     [ "$status" = Paused ] && icon="$ICON_PAUSED"
 
     if [ -z "$text" ] || [ "$text" = " - " ]; then
-        printf '%s\n' "$icon"
+        emit "$icon" "Click: play / pause"
         sleep 0.2
         continue
     fi
@@ -49,6 +58,7 @@ while true; do
         offset=$(( (offset + 1) % ${#loop} ))
     fi
 
-    printf '%s %s\n' "$icon" "$window"
+    # The tooltip has the whole of what the cell scrolls through.
+    emit "$icon $(markup "$window")" "$(markup "$text")"$'\n'"Click: play / pause"
     sleep 0.2
 done

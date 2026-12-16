@@ -47,14 +47,22 @@
         "tooltip": false
     },
 
+    // A fixed 14 character slots (icon, space, the 12-character scrolling
+    // window): min and max length together keep the cell one width whatever
+    // the title's script (CJK and emoji are wider, Devanagari narrower);
+    // what doesn't fit is cut with an ellipsis.
     "custom/mpris-now": {
         "exec": "~/.config/waybar/scripts/mpris-now.sh",
         "format": "{}",
+        "return-type": "json",
+        "min-length": 14,
+        "max-length": 14,
+        "align": 0,   // left, so the play icon stays put when a title is narrower
         "hide-empty-text": true,
         "restart-interval": 5,
         "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-now playerctl play-pause",
         "exec-on-event": false,
-        "tooltip": false
+        "tooltip": true   // the whole artist - title (the cell shows 12 characters)
     },
 
     "custom/mpris-next": {
