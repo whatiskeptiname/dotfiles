@@ -25,8 +25,8 @@ the focused output (sway's focus follows the mouse, so that's the one you
 clicked), under the icon you clicked: sway reports where the pointer is
 to a new surface only once it moves, so on opening the menu asks sway to
 re-check what's under the (unmoved) pointer, which tells it. Until then
-it's invisible; if no answer comes within 0.2 s it opens near the end of
-the bar that holds these icons.
+it's all but invisible; if no answer comes within 0.35 s it opens near the
+end of the bar that holds these icons.
 """
 
 import fcntl
@@ -424,13 +424,17 @@ class Panel(Gtk.ApplicationWindow):
             replay_pop(self.panel)
         else:
             self.place(None, config)
-            self.panel.set_opacity(0)
+            # All but invisible until placed; not 0: GTK gives a window
+            # whose only content is at opacity 0 no pointer events at all.
+            self.panel.set_opacity(0.01)
             self.placing = True
             self.entered = False
             self.pointer_x = None
             self.present()
-            GLib.timeout_add(20, self.ask_pointer)
-            GLib.timeout_add(200, self.stop_placing)
+            # Asked again every 30 ms: until sway has the new surface in
+            # place, there's nothing under the pointer to tell.
+            GLib.timeout_add(30, self.ask_pointer)
+            GLib.timeout_add(350, self.stop_placing)
         if direction == "light":
             self.scale.grab_focus()  # arrow keys adjust it right away
 
@@ -592,10 +596,13 @@ class Panel(Gtk.ApplicationWindow):
 
     def ask_pointer(self):
         """Make sway re-check what's under the pointer without moving it, so
-        this layer gets an enter event with the position (on_enter)."""
+        this layer gets an enter event with the position (on_enter).
+        Repeats while still placing."""
+        if not self.placing:
+            return False
         subprocess.Popen(["swaymsg", "seat - cursor move 0 0"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return False
+        return True
 
     def on_enter(self, _ctl, x, _y):
         self.entered = True
