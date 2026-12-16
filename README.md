@@ -621,6 +621,18 @@ media shows in the Timeline view.
 
 ---
 
+## Performance benchmark
+
+`bench/perf-bench.sh [-n RUNS] [-s SECONDS] [-o OUT.md] [REF...]` compares the
+CPU and memory cost of the bar, its scripts and the SwayFX effects between
+git refs (default: `main` and the current branch), in the hidden headless sway
+of `tests/nested-shot.sh`, so nothing runs on your desktop: idle, idle with
+effects, CPU per click and per scroll step. Each ref is unpacked with `git
+archive`, and its click script is pointed at the test bar, never the live one.
+Results so far are in `bench/results/`. The 2026-12-16 baseline is before the
+scripts move to Rust: most of the idle cost there is the bar starting scripts
+every second.
+
 ## Screen Sharing (Wayland / PipeWire)
 
 Screen sharing in Chrome/Chromium on Sway requires `xdg-desktop-portal-wlr` properly wired into the systemd user session. **Sway 1.12+ supports native per-window capture** — no workarounds needed.
