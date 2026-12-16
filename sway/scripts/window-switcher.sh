@@ -1,9 +1,9 @@
 #!/bin/bash
 # Window switcher ($mod+Tab), in the launcher's style (rofi/switcher.rasi
 # over rofi/spotlight.rasi): every window, most recently used first, each
-# with its app's icon, then its workspace number (before the title, so a
-# long title can't push it out of view), the title, and the app's name
-# dimmed. The previous window is preselected, so $mod+Tab then Enter flips
+# with its app's icon, then its workspace as a badge (a filled circled
+# number in this boot's click colour; before the title, so a long title
+# can't push it out of view), the title, and the app's name dimmed. The previous window is preselected, so $mod+Tab then Enter flips
 # back. Tab or the arrows move down the list, Shift+Tab up; typing filters;
 # Enter or a click switches. ($mod+Tab again can't step through it: sway
 # takes its own bindings before rofi sees the keys, and a second rofi
@@ -14,7 +14,8 @@
 #                               (markup-escaped), app name, workspace,
 #                               tab-separated
 #   window-switcher.sh --rows   print the rows as rofi shows them (tests)
-# SWAY_TREE=<file> reads the tree from a file instead of sway (tests).
+# SWAY_TREE=<file> reads the tree from a file instead of sway (tests);
+# UI_THEME=<file> the colours instead of burn-in.sh's ~/.cache/ui-theme.rasi.
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 
 tree() {
@@ -60,6 +61,20 @@ app_info() {
     printf '%s\t%s\n' "${icon:-${app,,}}" "${name:-$app}"
 }
 
+# This boot's click colour (burn-in.sh writes it for the launcher).
+click=$(sed -n 's/.*click: *\(#[0-9a-fA-F]\{6\}\);.*/\1/p' "${UI_THEME:-$HOME/.cache/ui-theme.rasi}" 2>/dev/null)
+click=${click:-#c49cff}
+
+# The workspace badge: workspaces 0-9 as a filled circled number (Material
+# Design's numeric-N-circle, U+F0C9E + 2N); others by name, in bold.
+badge() {
+    if [[ $1 =~ ^[0-9]$ ]]; then
+        printf '<span foreground="%s" size="large">%b</span>' "$click" "$(printf '\\U%08x' $((0xF0C9E + 2 * $1)))"
+    else
+        printf '<span foreground="%s" weight="bold">%s</span>' "$click" "$(escape "$1")"
+    fi
+}
+
 # Quoted replacements: bash 5.2 reads a bare & in one as the matched text.
 escape() { local s=${1//'&'/'&amp;'}; s=${s//'<'/'&lt;'}; printf '%s' "${s//'>'/'&gt;'}"; }
 
@@ -69,7 +84,7 @@ while IFS=$'\t' read -r id app title ws; do
     title=$(escape "$title")
     ids+=("$id")
     listing+=("$id"$'\t'"$icon"$'\t'"$title"$'\t'"$name"$'\t'"$ws")
-    texts+=("<span weight=\"bold\" alpha=\"75%\">$(escape "$ws")</span>   $title  <span alpha=\"55%\">$(escape "$name")</span>")
+    texts+=("$(badge "$ws")   $title  <span alpha=\"55%\">$(escape "$name")</span>")
     icons+=("$icon")
 done < <(windows)
 

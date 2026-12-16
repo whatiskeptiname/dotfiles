@@ -41,12 +41,19 @@ if [ "$out" != "$want" ]; then
     echo "FAIL: window list"; echo "--- got:"; printf '%s\n' "$out"; echo "--- want:"; printf '%s\n' "$want"
     exit 1
 fi
-# What rofi shows: the workspace number first (a long title can't push it
-# out of view), then the title, then the app's name dimmed.
-rows=$(SWAY_TREE="$d/tree.json" XDG_DATA_HOME="$d/none" XDG_DATA_DIRS="$d/data" \
-       "$repo/sway/scripts/window-switcher.sh" --rows | head -1)
-want_row='<span weight="bold" alpha="75%">1</span>   Bar &amp; &lt;b&gt;window&lt;/b&gt;  <span alpha="55%">Bar</span>'
-if [ "$rows" != "$want_row" ]; then
-    echo "FAIL: row"; echo "--- got:  $rows"; echo "--- want: $want_row"; exit 1
+# What rofi shows: the workspace first, as a badge (a filled circled
+# number in this boot's click colour, from the launcher's theme file; a
+# name or a number past 9 in bold), then the title, the app's name dimmed.
+echo '* { look: #111111; click: #abcdef; click-tint: #abcdef47; }' > "$d/ui-theme.rasi"
+cp "$d/tree.json" "$d/tree12.json"
+sed -i 's/"name":"2","focus":\[103\]/"name":"12","focus":[103]/' "$d/tree12.json"
+rows=$(SWAY_TREE="$d/tree12.json" UI_THEME="$d/ui-theme.rasi" XDG_DATA_HOME="$d/none" XDG_DATA_DIRS="$d/data" \
+       "$repo/sway/scripts/window-switcher.sh" --rows)
+want_rows=$(printf '%s\n' \
+  '<span foreground="#abcdef" size="large">󰲠</span>   Bar &amp; &lt;b&gt;window&lt;/b&gt;  <span alpha="55%">Bar</span>' \
+  '<span foreground="#abcdef" size="large">󰲠</span>   Foo window  <span alpha="55%">Foo App</span>' \
+  '<span foreground="#abcdef" weight="bold">12</span>   Baz window  <span alpha="55%">baz</span>')
+if [ "$rows" != "$want_rows" ]; then
+    echo "FAIL: rows"; echo "--- got:"; printf '%s\n' "$rows"; echo "--- want:"; printf '%s\n' "$want_rows"; exit 1
 fi
 echo "ok switcher"
