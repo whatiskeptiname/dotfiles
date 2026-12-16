@@ -1,6 +1,7 @@
 #!/bin/bash
 # Checks sway/config floats Google Meet's meeting window (a Chrome window
-# titled "Meet - <meeting>") and keeps it on every workspace, while a
+# titled "Meet - <meeting>"), keeps it on every workspace and gives it a
+# border to drag to resize it, while a
 # browser window with a Meet tab ("Meet - <meeting> - Google Chrome")
 # stays tiled. In the hidden test session, with the config's for_window
 # rules and two stand-in windows that call themselves google-chrome.
@@ -35,11 +36,17 @@ SHOT_WAIT=0.2 SHOT_SETUP="
 
 state() {  # $1: title → "floating sticky" / "tiled ..."
     jq -r --arg t "$1" '.. | objects | select(.name? == $t and .app_id? == "google-chrome")
-        | (if .type == "floating_con" then "floating" else "tiled" end) + " " + (if .sticky then "sticky" else "-" end)' \
+        | (if .type == "floating_con" then "floating" else "tiled" end) + " " + (if .sticky then "sticky" else "-" end)
+          + " " + .border' \
         "$out/tree.json" 2>/dev/null
 }
 meet=$(state 'Meet - Test meeting')
 tab=$(state 'Meet - Test meeting - Google Chrome')
-[[ $meet == "floating sticky" ]] || { echo "FAIL: meeting window is '${meet:-missing}'"; exit 1; }
+# A border of sway's own (pixel): Chrome gives this window no edges to drag.
+[[ $meet == "floating sticky pixel" ]] || { echo "FAIL: meeting window is '${meet:-missing}'"; exit 1; }
 [[ $tab == tiled* ]] || { echo "FAIL: browser window with a Meet tab is '${tab:-missing}'"; exit 1; }
+# The stand-in draws no frame of its own, so it gets a sway border anyway;
+# Chrome draws its own, which only the rule's "border pixel" replaces.
+grep -E '^for_window \[app_id="google-chrome" title="\^Meet - ' "$repo/sway/config" | grep -q 'border pixel' \
+    || { echo "FAIL: the Meet rule doesn't give the window a border of sway's to drag"; exit 1; }
 echo "ok meet float"

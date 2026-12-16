@@ -580,6 +580,8 @@ Lock screen (`sway/scripts/lock.sh`):
 - The meeting's own window (Chrome, titled "Meet - <meeting>") floats and is
   sticky, so it stays in view on every workspace; a browser window with a
   Meet tab stays tiled (`tests/meet-float-check.sh`)
+- Chrome gives that window no edges to drag, so it gets a thin border of
+  sway's: drag it to resize, or Mod + right-drag anywhere on the window
 
 ### Usage Tracking (`activitywatch/aw-watcher-sway.py`)
 Daily per-app time in the ActivityWatch dashboard (`http://localhost:5600`).
