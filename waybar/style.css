@@ -250,18 +250,20 @@
     100% { box-shadow: 0 0 0 0 @hover-bg; }
 }
 
-/* A click presses the cell 2px into the bar (below where it rests), springs
-   it up past the lifted spot and lands it there, with a flash and a ripple
-   in this side's colour spreading from its edge (a box-shadow ring, which
-   takes no space). */
+/* A click presses the cell 2px into the bar (below where it rests) from the
+   very first frame (waybar takes ~0.1 s to restyle after click.sh's write,
+   so the press mustn't wait longer), holds it a moment, springs it up past
+   the lifted spot and lands it there, with a flash and a ripple in this
+   side's colour spreading from its edge (a box-shadow ring, which takes no
+   space). */
 @keyframes click-jump {
-    0%   { margin-top: 2px; margin-bottom: 6px; background-color: rgba(255, 255, 255, 0.22);
-           box-shadow: 0 0 0 0 alpha(@click, 0.65); }
-    20%  { margin-top: 6px; margin-bottom: 2px; background-color: rgba(255, 255, 255, 0.32);
+    0%   { margin-top: 6px; margin-bottom: 2px; background-color: rgba(255, 255, 255, 0.32);
+           box-shadow: 0 0 0 1px alpha(@click, 0.65); }
+    15%  { margin-top: 6px; margin-bottom: 2px;
            box-shadow: 0 0 0 2px alpha(@click, 0.55); }
-    55%  { margin-top: 0; margin-bottom: 8px;
+    50%  { margin-top: 0; margin-bottom: 8px;
            box-shadow: 0 0 0 5px alpha(@click, 0.22); }
-    80%  { margin-top: 3px; margin-bottom: 5px;
+    75%  { margin-top: 3px; margin-bottom: 5px;
            box-shadow: 0 0 0 7px alpha(@click, 0); }
     100% { margin-top: 2px; margin-bottom: 6px; background-color: @hover-bg;
            box-shadow: 0 0 0 7px alpha(@click, 0); }

@@ -8,6 +8,7 @@ in.
 Usage: tests/vpointer.py ACTION...    actions, in order:
     move X Y     put the pointer at X,Y (logical pixels of the layout)
     click        left button down and up
+    down / up    left button down, or up (a held click)
     wait S       sleep S seconds (the device stays connected meanwhile)
 Example: tests/vpointer.py move 900 20 wait 1.5 click wait 3
 The device exists while this runs; it ends after the last action.
@@ -98,6 +99,10 @@ def main(actions):
                 wl.send(pointer, 2, struct.pack("<III", stamp(), BTN_LEFT, state))   # button
                 wl.send(pointer, 4)
                 time.sleep(0.05)
+        elif a in ("down", "up"):
+            i += 1
+            wl.send(pointer, 2, struct.pack("<III", stamp(), BTN_LEFT, 1 if a == "down" else 0))
+            wl.send(pointer, 4)
         elif a == "wait":
             time.sleep(float(actions[i + 1]))
             i += 2

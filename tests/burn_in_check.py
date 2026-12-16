@@ -287,6 +287,10 @@ def check_click_is_noticeable(run):
     body = m.group(1)
     tops = [int(n) for n in re.findall(r"margin-top: (\d+)px", body)]
     assert tops and max(tops) > 4, "the click doesn't press the cell into the bar"
+    # Pressed from the very first frame: waybar takes ~0.1 s to restyle after
+    # click.sh's write, so the press mustn't wait any longer than that.
+    first = re.search(r"0%\s*\{\s*margin-top: (\d+)px", body)
+    assert first and int(first.group(1)) > 4, "the press only shows partway through"
     assert re.search(r"box-shadow: 0 0 0 \d+px alpha\(@click", body), "no ripple in the accent"
 
 
