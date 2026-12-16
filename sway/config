@@ -258,8 +258,10 @@ for_window [app_id="dotfiles.Displays"] floating enable, sticky enable
 # stays in view on every workspace. Chrome gives it no edges to drag, so it
 # gets a border of sway's: drag that to resize it (or Mod + right-drag). A
 # browser window with a Meet tab ends in " - Google Chrome" and stays tiled.
-# Matched on title changes too, as Chrome names the window after it appears.
-for_window [app_id="google-chrome" title="^Meet - (?!.* - Google Chrome$)"] floating enable, sticky enable, border pixel $border_width
+# Opens at 348x511 (inside the border), a size picked by hand. Matched on
+# title changes too, as Chrome names the window after it appears; sway runs
+# it once per window, so a size you drag it to stays.
+for_window [app_id="google-chrome" title="^Meet - (?!.* - Google Chrome$)"] floating enable, sticky enable, border pixel $border_width, resize set 352 px 515 px
 
 # Lock the screen
 bindsym $mod+Escape exec $HOME/.config/sway/scripts/lock.sh

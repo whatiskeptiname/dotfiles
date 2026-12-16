@@ -582,6 +582,8 @@ Lock screen (`sway/scripts/lock.sh`):
   Meet tab stays tiled (`tests/meet-float-check.sh`)
 - Chrome gives that window no edges to drag, so it gets a thin border of
   sway's: drag it to resize, or Mod + right-drag anywhere on the window
+- It opens at 348x511 (352x515 with the border); a size you drag it to
+  stays, as sway applies the rule once per window
 
 ### Usage Tracking (`activitywatch/aw-watcher-sway.py`)
 Daily per-app time in the ActivityWatch dashboard (`http://localhost:5600`).

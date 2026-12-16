@@ -15,7 +15,10 @@ trap '[[ -n ${KEEP:-} ]] || rm -rf "$out"' EXIT
 # Each rule's commands quoted: sent through swaymsg, sway would otherwise
 # split "floating enable, sticky enable" at the comma (in the config file
 # the whole line belongs to the rule).
-grep '^for_window' "$repo/sway/config" | sed -E 's/^(for_window \[.*\]) (.*)$/\1 "\2"/' > "$out/rules"
+# The config's variables ($border_width ...) filled in, as the hidden
+# session doesn't have them.
+vars=$(sed -nE 's/^set \$([A-Za-z_]+) +([^|&\\]*)$/s|\\$\1\\b|\2|g;/p' "$repo/sway/config")
+grep '^for_window' "$repo/sway/config" | sed -E "$vars" | sed -E 's/^(for_window \[.*\]) (.*)$/\1 "\2"/' > "$out/rules"
 cat > "$out/win.py" <<'EOF'
 import sys, gi
 gi.require_version("Gtk", "4.0")
@@ -28,22 +31,24 @@ EOF
 
 SHOT_WAIT=0.2 SHOT_SETUP="
     while read -r rule; do swaymsg -- \"\$rule\" > /dev/null; done < '$out/rules'
-    python3 '$out/win.py' 'Meet - Test meeting' > /dev/null 2>&1 &
     python3 '$out/win.py' 'Meet - Test meeting - Google Chrome' > /dev/null 2>&1 &
-    sleep 3
+    sleep 1.5
+    python3 '$out/win.py' 'Meet - Test meeting' > /dev/null 2>&1 &
+    sleep 2.5
     swaymsg -t get_tree > '$out/tree.json'
 " "$here/nested-shot.sh" "$out/end.png" true > /dev/null 2>&1
 
 state() {  # $1: title → "floating sticky" / "tiled ..."
     jq -r --arg t "$1" '.. | objects | select(.name? == $t and .app_id? == "google-chrome")
         | (if .type == "floating_con" then "floating" else "tiled" end) + " " + (if .sticky then "sticky" else "-" end)
-          + " " + .border' \
+          + " " + .border + " " + (.rect.width | tostring) + "x" + (.rect.height | tostring)' \
         "$out/tree.json" 2>/dev/null
 }
 meet=$(state 'Meet - Test meeting')
 tab=$(state 'Meet - Test meeting - Google Chrome')
 # A border of sway's own (pixel): Chrome gives this window no edges to drag.
-[[ $meet == "floating sticky pixel" ]] || { echo "FAIL: meeting window is '${meet:-missing}'"; exit 1; }
+# Opens at the size set in the rule: 352x515 with its border (348x511 inside).
+[[ $meet == "floating sticky pixel 352x515" ]] || { echo "FAIL: meeting window is '${meet:-missing}'"; exit 1; }
 [[ $tab == tiled* ]] || { echo "FAIL: browser window with a Meet tab is '${tab:-missing}'"; exit 1; }
 # The stand-in draws no frame of its own, so it gets a sway border anyway;
 # Chrome draws its own, which only the rule's "border pixel" replaces.
