@@ -117,7 +117,7 @@ window { background: transparent; }
     color: #ececf4;
     border-radius: 16px;
     border: 1px solid rgba(255, 255, 255, 0.10);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.30);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
     padding: 14px 18px;
     font-family: 'Adwaita Sans', 'CaskaydiaCove Nerd Font Propo';
     font-weight: 600;

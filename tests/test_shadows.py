@@ -11,7 +11,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 FILES = ["waybar/scripts/bar-menu.py", "waybar/scripts/pomodoro-panel.py",
          "swaync/style.css", "swayosd/style.css"]
-REACH = 8  # px: how far a shadow may reach past its box (offset + blur)
+REACH = 5  # px: how far a shadow may reach past its box (offset + blur)
 
 
 def shadows(text):
