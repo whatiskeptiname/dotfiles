@@ -267,15 +267,29 @@ def check_cells_are_distinct(run):
 
 
 def check_other_monitor_workspaces_marked(run):
-    # With 2+ monitors, workspaces on another monitor than this bar's get a
-    # small dot under the number (waybar: all-outputs, .current_output).
+    # With 2+ monitors, workspaces on another monitor than this bar's are
+    # little monitors (waybar: all-outputs, .current_output): a hairline
+    # screen around the number (on its label) on a stand drawn under it
+    # (two gradients in the button's background: neck and base), instead
+    # of a plain box. The one showing on that monitor is in the accent.
     assert run.config["sway/workspaces"].get("all-outputs") is True, "bar doesn't list every monitor's workspaces"
-    # Hollow chips: a hairline outline (the one showing there in the accent).
-    m = re.search(r"#workspaces button:not\(\.current_output\) \{([^}]*)\}", run.css)
-    assert m and "inset 0 0 0 1px" in m.group(1), "workspaces on other monitors not outlined"
-    assert "gradient" not in m.group(1), "still the dot under the number"
-    m = re.search(r"#workspaces button\.visible:not\(\.current_output\) \{([^}]*)\}", run.css)
-    assert m and "@look" in m.group(1), "the workspace showing on another monitor isn't outlined in the accent"
+    def rule(sel):
+        m = re.search(re.escape(sel) + r" \{([^}]*)\}", run.css)
+        assert m, f"no rule for {sel}"
+        return m.group(1)
+    button = rule("#workspaces button:not(.current_output)")
+    assert "box-shadow: none" in button, "still a plain box around the whole chip"
+    assert button.count("linear-gradient") == 2 and "center bottom" in button \
+        and "no-repeat" in button, "no stand under the screen"
+    screen = rule("#workspaces button:not(.current_output) label")
+    assert "inset 0 0 0 1px" in screen, "no screen outline around the number"
+    assert "min-width" in screen, "the screen isn't as wide as the other chips"
+    assert "@look" in rule("#workspaces button.visible:not(.current_output) label"), \
+        "the workspace showing on another monitor isn't outlined in the accent"
+    # Hover, press and focus fill the screen, not the box around the stand.
+    for state in (":hover", ".focused"):
+        assert "background-color" in rule(f"#workspaces button{state}:not(.current_output) label"), \
+            f"{state} doesn't fill the screen"
 
 
 def check_click_is_noticeable(run):

@@ -188,20 +188,6 @@
     margin: 4px 1px;
 }
 
-/* Workspaces on another monitor than this bar's (only with 2+ connected:
-   the bar lists every monitor's workspaces) are hollow: a hairline outline
-   and no fill, against this monitor's solid chips. The one showing on that
-   monitor is outlined in the accent. */
-#workspaces button:not(.current_output) {
-    color: alpha(@text, 0.45);
-    box-shadow: inset 0 0 0 1px alpha(@text, 0.16);
-}
-
-#workspaces button.visible:not(.current_output) {
-    color: alpha(@text, 0.75);
-    box-shadow: inset 0 0 0 1px alpha(@look, 0.55);
-}
-
 #workspaces button:first-child { margin-left: 5px; }
 #workspaces button:last-child  { margin-right: 5px; }
 
@@ -308,6 +294,53 @@
     margin-bottom: 8px;
     background-color: rgba(255, 255, 255, 0.28);
 }
+
+/* Workspaces on another monitor than this bar's (only with 2+ connected:
+   the bar lists every monitor's workspaces) are little monitors: a hairline
+   screen around the number (on its label: as wide as the other chips,
+   shorter, so it reads as a wide screen) on a stand drawn under it (the
+   button's background: a neck and a base). The one showing on that
+   monitor is in the accent. Hover, press and focus fill the screen, not
+   the box around the stand. Here, after the hover, press and focused
+   rules: GTK doesn't count :not() towards a rule's weight, so these win
+   only by coming later. */
+#workspaces button:not(.current_output) {
+    color: alpha(@text, 0.45);
+    box-shadow: none;
+    padding: 7px 0 6px 0;
+    background-image: linear-gradient(alpha(@text, 0.22), alpha(@text, 0.22)),
+                      linear-gradient(alpha(@text, 0.22), alpha(@text, 0.22));
+    background-size: 2px 6px, 10px 1px;
+    background-position: center bottom, center bottom;
+    background-repeat: no-repeat;
+}
+
+#workspaces button:not(.current_output) label {
+    padding: 0 7px;
+    min-width: 16px;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px alpha(@text, 0.22);
+}
+
+#workspaces button.visible:not(.current_output) {
+    color: alpha(@text, 0.75);
+    background-color: transparent;
+    background-image: linear-gradient(alpha(@look, 0.6), alpha(@look, 0.6)),
+                      linear-gradient(alpha(@look, 0.6), alpha(@look, 0.6));
+}
+
+#workspaces button.visible:not(.current_output) label {
+    box-shadow: inset 0 0 0 1px alpha(@look, 0.6);
+}
+
+#workspaces button:hover:not(.current_output),
+#workspaces button:active:not(.current_output) {
+    background-color: transparent;
+}
+
+#workspaces button:hover:not(.current_output) label { background-color: @hover-bg; }
+#workspaces button:active:not(.current_output) label { background-color: rgba(255, 255, 255, 0.28); }
+#workspaces button.focused:not(.current_output) label { background-color: alpha(@look, 0.25); }
 
 /* Tooltips */
 tooltip {
