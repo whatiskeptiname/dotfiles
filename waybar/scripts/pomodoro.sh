@@ -164,7 +164,8 @@ load
 advance
 
 short_clock() { printf "%(%H${sep}%M${sep}%S)T" -1; }
-full_clock()  { printf "%(%a, %Y-%m-%d %H${sep}%M${sep}%S)T" -1; }
+# A middle dot between the date and the time.
+full_clock()  { printf "%(%a, %Y-%m-%d · %H${sep}%M${sep}%S)T" -1; }
 
 # Same tooltip as the old built-in clock: the month's calendar, today marked.
 tooltip="<big>$(printf '%(%Y %B)T' -1)</big>

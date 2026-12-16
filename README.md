@@ -327,7 +327,7 @@ Runs on every sway start/reload and randomizes:
 ### Clock & Pomodoro (waybar, center — `waybar/scripts/pomodoro.sh`)
 One cell is both the clock and a pomodoro timer.
 - **Hover** — the month calendar, today underlined
-- **Left-click** — toggles the full date (`Thu, 2026-11-26 17∶47∶22`). While a
+- **Left-click** — toggles the full date (`Thu, 2026-11-26 · 17∶47∶22`). While a
   pomodoro runs, it swaps the countdown for the full date and time instead
 - **Right-click** — opens the pomodoro panel (`pomodoro-panel.py`, a GTK4
   layer-shell popup next to the bar): start / pause / resume, skip, reset, and the
