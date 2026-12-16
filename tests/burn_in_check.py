@@ -281,7 +281,17 @@ def check_other_monitor_workspaces_marked(run):
     assert "box-shadow: none" in button, "still a plain box around the whole chip"
     assert button.count("linear-gradient") == 2 and "center bottom" in button \
         and "no-repeat" in button, "no stand under the screen"
+    # A small stand: the neck at most 3px tall, the base at most 6px wide,
+    # leaving the screen nearly the height of the other chips.
+    sizes = re.search(r"background-size: (\d+)px (\d+)px, (\d+)px (\d+)px", button)
+    assert sizes and int(sizes.group(2)) <= 3 and int(sizes.group(3)) <= 6, "the stand is too big"
+    pad = re.search(r"padding: (\d+)(?:px)? 0 (\d+)px 0", button)
+    assert pad and int(pad.group(1)) == 0 and int(pad.group(2)) <= 3, "the screen is shorter than the other chips"
     screen = rule("#workspaces button:not(.current_output) label")
+    # Shaped like the other chips: the same corner radius.
+    chip = rule("#workspaces button")
+    radius = re.search(r"border-radius: (\d+)px", chip).group(1)
+    assert f"border-radius: {radius}px" in screen, f"the screen's corners aren't the chips' {radius}px"
     assert "inset 0 0 0 1px" in screen, "no screen outline around the number"
     assert "min-width" in screen, "the screen isn't as wide as the other chips"
     assert "@look" in rule("#workspaces button.visible:not(.current_output) label"), \

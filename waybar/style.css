@@ -297,8 +297,8 @@
 
 /* Workspaces on another monitor than this bar's (only with 2+ connected:
    the bar lists every monitor's workspaces) are little monitors: a hairline
-   screen around the number (on its label: as wide as the other chips,
-   shorter, so it reads as a wide screen) on a stand drawn under it (the
+   screen around the number shaped like the other chips (on its label: the
+   same width and corners, 3px shorter) on a small stand under it (the
    button's background: a neck and a base). The one showing on that
    monitor is in the accent. Hover, press and focus fill the screen, not
    the box around the stand. Here, after the hover, press and focused
@@ -307,10 +307,10 @@
 #workspaces button:not(.current_output) {
     color: alpha(@text, 0.45);
     box-shadow: none;
-    padding: 7px 0 6px 0;
+    padding: 0 0 3px 0;
     background-image: linear-gradient(alpha(@text, 0.22), alpha(@text, 0.22)),
                       linear-gradient(alpha(@text, 0.22), alpha(@text, 0.22));
-    background-size: 2px 6px, 10px 1px;
+    background-size: 2px 3px, 6px 1px;
     background-position: center bottom, center bottom;
     background-repeat: no-repeat;
 }
@@ -318,7 +318,7 @@
 #workspaces button:not(.current_output) label {
     padding: 0 7px;
     min-width: 16px;
-    border-radius: 3px;
+    border-radius: 9px;
     box-shadow: inset 0 0 0 1px alpha(@text, 0.22);
 }
 
