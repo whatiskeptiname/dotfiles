@@ -87,6 +87,7 @@ DISPLAYS = HERE.parents[1] / "sway/scripts/displays.py"  # the display settings 
 SHARE_SINK, SHARE_MIX, SHARE_MIC = "share_sink", "share_mix", "share_mic"
 SHARE = "\U000f1483"
 MIC = "\U000f036c"
+VOLUME_ICONS = ["\U000f057f", "\U000f0580", "\U000f057e"]  # low, medium, high
 
 
 def pactl(*args):
@@ -170,10 +171,17 @@ def mic_kind(kinds, src, port):
     return "laptop"
 
 
+def volume_percent(dev):
+    """A device's volume in percent: its loudest channel (pactl -f json)."""
+    levels = [int(str(ch.get("value_percent", "0")).rstrip("%") or 0)
+              for ch in dev.get("volume", {}).values()]
+    return max(levels, default=0)
+
+
 def entries(direction):
-    """([(label, icon, device, port or None, active)], muted, sharing) for
-    outputs or mics; muted is the default device's mute state, sharing
-    whether share-audio.sh is on."""
+    """([(label, icon, device, port or None, active)], muted, sharing, level)
+    for outputs or mics; muted and level (percent) are the default device's,
+    sharing whether share-audio.sh is on."""
     kind = "sinks" if direction == "out" else "sources"
     # Both pactl calls at once: each spends ~7 ms connecting.
     listing = subprocess.Popen(["pactl", "-f", "json", "list", kind],
@@ -187,6 +195,7 @@ def entries(direction):
     kinds = mic_kinds()
     result = []
     muted = any(dev.get("mute") for dev in devices if dev["name"] == default)
+    level = next((volume_percent(dev) for dev in devices if dev["name"] == default), 0)
     names = {dev["name"] for dev in devices}
     sharing = (SHARE_SINK if direction == "out" else SHARE_MIC) in names
     for dev in devices:
@@ -216,7 +225,7 @@ def entries(direction):
                 icon = f'{MIC}<span font_size="60%" rise="-4pt">{badge}</span>'
             active = dev["name"] == default and (len(choices) == 1 or port == dev.get("active_port"))
             result.append((label, icon, dev["name"], port if len(choices) > 1 else None, active))
-    return result, muted, sharing
+    return result, muted, sharing, level
 
 
 def shared_streams():
@@ -324,7 +333,7 @@ button.active { background: alpha({accent}, 0.22); }
 switch { background: rgba(255, 255, 255, 0.12); border: none; }
 switch:checked { background: {accent}; }
 switch slider { background: {fg}; }
-scale { min-width: 200px; }
+scale { min-width: 160px; }   /* stretches to fill; small enough that the menu stays WIDTH */
 scale trough { min-height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); }
 scale highlight { border-radius: 3px; background: {accent}; }
 scale slider { min-width: 16px; min-height: 16px; margin: -6px; border-radius: 8px;
@@ -441,18 +450,19 @@ class Panel(Gtk.ApplicationWindow):
             # place, there's nothing under the pointer to tell.
             GLib.timeout_add(30, self.ask_pointer)
             GLib.timeout_add(350, self.stop_placing)
-        if direction == "light":
-            self.scale.grab_focus()  # arrow keys adjust it right away
+        self.scale.grab_focus()  # arrow keys adjust the level right away
 
-    def build_slider(self, box):
-        level = brightness()
+    def build_level(self, box, level, lowest, icon_for, apply):
+        """The level slider every menu has: an icon (icon_for(level), so it
+        follows the slider), the slider (lowest to 100) and "N%". Dragging,
+        scrolling or the arrow keys call apply(level), at most every 30 ms."""
         row = Gtk.Box(spacing=10, margin_start=6, margin_end=6, margin_top=4, margin_bottom=6)
-        # The sun the bar's cell shows for this level (it follows the slider).
-        self.suns = bar_config().get("backlight", {}).get("format-icons", ["\U000f0599"])
-        self.sun = Gtk.Label(label=level_icon(self.suns, level), css_classes=["icon"])
-        row.append(self.sun)
-        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 100, 1)
-        self.scale.set_value(level)
+        self.level_icon_for = icon_for
+        self.apply_level_to = apply
+        self.level_glyph = Gtk.Label(label=icon_for(level), css_classes=["icon"])
+        row.append(self.level_glyph)
+        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lowest, 100, 1)
+        self.scale.set_value(min(level, 100))
         self.scale.set_draw_value(False)
         self.scale.set_hexpand(True)
         self.value = Gtk.Label(label=f"{level}%", xalign=1, css_classes=["value"])
@@ -461,6 +471,16 @@ class Panel(Gtk.ApplicationWindow):
         row.append(self.scale)
         row.append(self.value)
         box.append(row)
+
+    def build_slider(self, box):
+        """The brightness menu: its slider (never below 1%: 0% blanks the
+        OLED), then Display settings. The sun is the one the bar's cell
+        shows for the level."""
+        self.suns = bar_config().get("backlight", {}).get("format-icons", ["\U000f0599"])
+        self.build_level(box, brightness(), 1, lambda level: level_icon(self.suns, level),
+                         lambda level: subprocess.Popen(
+                             ["brightnessctl", "-q", "-c", "backlight", "set", f"{level}%"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         box.append(Gtk.Separator())
         row = Gtk.Box(spacing=8)
         row.append(Gtk.Label(label="\U000f0379", css_classes=["icon"]))
@@ -477,21 +497,30 @@ class Panel(Gtk.ApplicationWindow):
     def on_slide(self, scale):
         level = int(round(scale.get_value()))
         self.value.set_text(f"{level}%")
-        self.sun.set_text(level_icon(self.suns, level))
+        if self.direction != "light" and level > 0 and self.mute.get_active():
+            self.mute.set_active(False)   # turning it up unmutes (on_mute)
+        self.level_glyph.set_text(self.level_icon_for(level))
         # Dragging fires this per pixel: apply the latest value at most
-        # every 30 ms, without waiting on brightnessctl.
+        # every 30 ms, without waiting on pactl / brightnessctl.
         if self.wanted is None:
-            GLib.timeout_add(30, self.apply_brightness)
+            GLib.timeout_add(30, self.apply_level)
         self.wanted = level
 
-    def apply_brightness(self):
-        subprocess.Popen(["brightnessctl", "-q", "-c", "backlight", "set", f"{self.wanted}%"],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    def apply_level(self):
+        self.apply_level_to(self.wanted)
         self.wanted = None
         return False
 
     def build_devices(self, box, direction):
-        items, muted, sharing = entries(direction)
+        items, muted, sharing, level = entries(direction)
+        kind = "sink" if direction == "out" else "source"
+        target = "@DEFAULT_SINK@" if kind == "sink" else "@DEFAULT_SOURCE@"
+        self.muted_now = muted
+        self.build_level(box, level, 0, self.audio_icon,
+                         lambda level: subprocess.Popen(
+                             ["pactl", f"set-{kind}-volume", target, f"{level}%"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        box.append(Gtk.Separator())
         if not items:
             box.append(Gtk.Label(label="No devices", css_classes=["footer"]))
         for label, icon, device, port, active in items:
@@ -554,6 +583,13 @@ class Panel(Gtk.ApplicationWindow):
         settings.connect("clicked", self.on_settings)
         box.append(settings)
 
+    def audio_icon(self, level):
+        """The volume slider's icon: the speaker's waves (as on the bar's
+        cell) or a mic; crossed out while muted."""
+        if self.direction == "out":
+            return "\U000f075f" if self.muted_now else level_icon(VOLUME_ICONS, level)
+        return "\U000f036d" if self.muted_now else MIC
+
     def show_mute_icon(self, muted):
         if self.direction == "out":
             self.mute_icon.set_text("\U000f075f" if muted else "\U000f057e")
@@ -567,6 +603,8 @@ class Panel(Gtk.ApplicationWindow):
         subprocess.Popen(["pactl", f"set-{kind}-mute", target, "1" if muted else "0"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.show_mute_icon(muted)
+        self.muted_now = muted
+        self.level_glyph.set_text(self.audio_icon(int(round(self.scale.get_value()))))
 
     def on_share(self, switch, _param):
         on = switch.get_active()
@@ -657,7 +695,8 @@ def main():
     if arg == "--list":  # debugging: print what the menus would show
         print("light", brightness(), "%")
         for d in ("out", "in"):
-            items, muted, sharing = entries(d)
+            items, muted, sharing, level = entries(d)
+            print(d, f"level {level}%")
             print(d, "sharing" if sharing else "not sharing")
             print(d, "muted" if muted else "not muted")
             for label, icon, device, port, active in items:
