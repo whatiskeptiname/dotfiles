@@ -271,10 +271,9 @@ exec $HOME/.config/sway/scripts/charger-sound.sh  # sound on charger plug/unplug
 # Low-battery alerts (shown even in DND) and auto-sleep at 5%.
 exec $HOME/.config/sway/scripts/battery-alert.sh
 # The bar's output/mic menus and brightness slider (click the volume, mic or
-# brightness icon), kept running so they open instantly.
-exec $HOME/.config/waybar/scripts/bar-menu.py --daemon
-# The pomodoro panel (right-click the clock), kept running for the same reason.
-exec $HOME/.config/waybar/scripts/pomodoro-panel.py --daemon
+# brightness icon) and the pomodoro panel (right-click the clock), kept
+# running so they open instantly; restarted on reload to pick up changes.
+exec_always $HOME/.config/sway/scripts/panels-start.sh
 # Keeps "Show only on ..." as screens are plugged in or out and offers the
 # display settings when a new one is connected.
 exec $HOME/.config/sway/scripts/displays.py --watch

@@ -156,6 +156,7 @@ ln -s ~/Documents/self/dotfiles/sway/scripts/notify-osd.sh       ~/.config/sway/
 ln -s ~/Documents/self/dotfiles/sway/scripts/window-switcher.sh  ~/.config/sway/scripts/window-switcher.sh
 ln -s ~/Documents/self/dotfiles/sway/scripts/displays.py         ~/.config/sway/scripts/displays.py
 ln -s ~/Documents/self/dotfiles/sway/scripts/tablet.sh           ~/.config/sway/scripts/tablet.sh
+ln -s ~/Documents/self/dotfiles/sway/scripts/panels-start.sh     ~/.config/sway/scripts/panels-start.sh
 chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh ~/Documents/self/dotfiles/sway/scripts/*.py
 ```
 
