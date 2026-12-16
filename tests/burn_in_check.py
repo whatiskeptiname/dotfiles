@@ -269,8 +269,12 @@ def check_other_monitor_workspaces_marked(run):
     # With 2+ monitors, workspaces on another monitor than this bar's get a
     # small dot under the number (waybar: all-outputs, .current_output).
     assert run.config["sway/workspaces"].get("all-outputs") is True, "bar doesn't list every monitor's workspaces"
+    # Hollow chips: a hairline outline (the one showing there in the accent).
     m = re.search(r"#workspaces button:not\(\.current_output\) \{([^}]*)\}", run.css)
-    assert m and "radial-gradient" in m.group(1), "workspaces on other monitors not marked"
+    assert m and "inset 0 0 0 1px" in m.group(1), "workspaces on other monitors not outlined"
+    assert "gradient" not in m.group(1), "still the dot under the number"
+    m = re.search(r"#workspaces button\.visible:not\(\.current_output\) \{([^}]*)\}", run.css)
+    assert m and "@look" in m.group(1), "the workspace showing on another monitor isn't outlined in the accent"
 
 
 def check_both_sides_occur(runs):
