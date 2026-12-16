@@ -4,9 +4,8 @@
 # changes, so the bar's CSS keeps it invisible for another 0.5 s. In the
 # hidden test session, with a virtual pointer (tests/vpointer.py) resting
 # on a cell, the tooltip must show at least 0.4 s later with the bar's CSS
-# than with that rule switched off (the session draws slower than a
-# real screen, so it's timed against GTK's own delay, not the clock), and
-# it must show. Twice, with the pointer away in between, as a hold that
+# than with that rule switched off (timed against GTK's own delay, so a
+# slow machine doesn't fail it), and it must show. Twice, with the pointer away in between, as a hold that
 # works only the first time would be no good.
 # Usage: tests/tooltip-delay-check.sh   → "ok tooltip delay" or FAIL
 # (TOOLTIP_TIMES=1 also prints the measured times: ms after the hover)
