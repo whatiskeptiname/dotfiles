@@ -193,6 +193,12 @@ above points at it). swaync is started on demand through D-Bus, or by
 on later reloads it only reloads its stylesheet, so notifications are kept.
 `sway/config` doesn't start swaync.
 
+The volume/brightness/mic popups (swayosd) match the menus too: `burn-in.sh`
+builds `/tmp/swayosd-runtime.css` from `swayosd/style.css` and restarts
+`swayosd-server` with it (`sway/scripts/osd-start.sh`); no link needed.
+The window switcher's look is `rofi/switcher.rasi` (over `spotlight.rasi`),
+found next to `window-switcher.sh`.
+
 ### 6. Symlink starship config
 
 ```bash

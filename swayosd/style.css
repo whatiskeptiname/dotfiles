@@ -1,0 +1,65 @@
+/* The volume, mic and brightness popups (SwayOSD), like the bar's menus:
+   a frosted card with 16px corners, the icon and a 6px slider in the bar's
+   "click" colour, tabular digits. burn-in.sh puts the per-boot @look and
+   @click definitions in front of this file and (re)starts swayosd-server
+   with the result (/tmp/swayosd-runtime.css). */
+window#osd {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(22, 18, 38, 0.85);
+  box-shadow: none;
+}
+
+window#osd #container {
+  margin: 12px 18px;
+}
+
+window#osd image {
+  color: @click;
+}
+
+window#osd label {
+  color: #ececf4;
+  font-family: "Adwaita Sans";
+  font-weight: 600;
+  font-size: 13px;
+  font-feature-settings: "tnum";
+}
+
+window#osd progressbar:disabled,
+window#osd image:disabled {
+  opacity: 0.45;
+}
+
+window#osd progressbar,
+window#osd segmentedprogress {
+  min-height: 6px;
+  min-width: 200px;
+  border-radius: 3px;
+  background: transparent;
+  border: none;
+}
+
+window#osd trough,
+window#osd segment {
+  min-height: inherit;
+  border-radius: inherit;
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+window#osd progress,
+window#osd segment.active {
+  min-height: inherit;
+  border-radius: inherit;
+  border: none;
+  background: @click;
+}
+
+window#osd segment {
+  margin-left: 6px;
+}
+
+window#osd segment:first-child {
+  margin-left: 0;
+}

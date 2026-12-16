@@ -27,7 +27,7 @@ fx blur_radius 4
 
 # Layers (by namespace): blur what's behind their see-through parts only,
 # so the gaps between the bar's pills stay clear.
-for ns in waybar rofi swaync-control-center swaync-notification-window bar-menu pomodoro-panel; do
+for ns in waybar rofi swaync-control-center swaync-notification-window bar-menu pomodoro-panel swayosd; do
     # Quoted inside the command: sway would split it at the ";" otherwise.
     fx "layer_effects $ns \"blur enable; blur_ignore_transparent enable\""
 done

@@ -263,7 +263,7 @@ bindsym $mod+Shift+Delete exec $HOME/.config/sway/scripts/powermenu.sh
 # Autostart
 exec copyq            # clipboard manager (tray)
 # swaync (notification daemon) is started by burn-in.sh, with this boot's colours
-exec swayosd-server   # OSD for volume/brightness
+# swayosd-server (volume/brightness popups) is started by burn-in.sh, with this boot's colours
 # Track the active MPRIS player so bare `playerctl` doesn't read a stale
 # Stopped one. (No inline comments with commas: sway splits commands on them.)
 exec playerctld daemon

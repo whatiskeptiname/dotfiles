@@ -197,6 +197,19 @@ def check_notification_theme(run):
     assert "border-radius: 16px" in css, "notification cards not rounded 16px"
 
 
+def check_osd_theme(run):
+    # The volume/brightness/mic popups (SwayOSD): this boot's colours, the
+    # menus' card and slider.
+    look, click = theme(run)
+    path = run.path / "swayosd-runtime.css"
+    assert path.exists(), "no swayosd-runtime.css"
+    css = path.read_text()
+    head = css.split("\n")[:2]
+    assert head == [f"@define-color look {look};", f"@define-color click {click};"], head
+    assert "background: @click;" in css, "OSD slider not in the click colour"
+    assert "border-radius: 16px" in css, "OSD card not rounded like the menus"
+
+
 def check_both_sides_occur(runs):
     seen = {r.side for r in runs}
     assert seen == {"unflipped", "flipped"}, f"only {seen} in {len(runs)} runs"
@@ -211,7 +224,7 @@ PER_RUN = [check_every_module_once, check_position, check_clock_colour_line,
            check_pill_groups, check_bar_geometry, check_sides,
            check_no_underlines, check_pill_margin_follows_position, check_click_jump_peaks_at_the_top,
            check_two_colours, check_muted_is_greyed_by_opacity, check_font, check_focused_workspace_tint,
-           check_launcher_theme, check_notification_theme, check_numbers_keep_their_width]
+           check_launcher_theme, check_notification_theme, check_numbers_keep_their_width, check_osd_theme]
 ACROSS_RUNS = [check_both_sides_occur, check_system_order_varies]
 
 

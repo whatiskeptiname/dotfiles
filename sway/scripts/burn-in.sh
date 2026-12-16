@@ -12,6 +12,8 @@ STATE_FILE="$HOME/.cache/burn-in-palette-state"
 ROFI_THEME_RUNTIME="$HOME/.cache/ui-theme.rasi"   # imported by rofi/spotlight.rasi
 SWAYNC_CSS_TEMPLATE="$REPO/swaync/style.css"
 SWAYNC_CSS_RUNTIME="/tmp/swaync-runtime.css"
+OSD_CSS_TEMPLATE="$REPO/swayosd/style.css"
+OSD_CSS_RUNTIME="/tmp/swayosd-runtime.css"
 
 # Dry run (tests/burn-in-check.sh): BURN_IN_DRY=<dir> writes every generated
 # file into <dir> and exits before touching the session (no wallpaper,
@@ -23,6 +25,7 @@ if [[ -n ${BURN_IN_DRY:-} ]]; then
     STATE_FILE="$BURN_IN_DRY/palette-state"
     ROFI_THEME_RUNTIME="$BURN_IN_DRY/ui-theme.rasi"
     SWAYNC_CSS_RUNTIME="$BURN_IN_DRY/swaync-runtime.css"
+    OSD_CSS_RUNTIME="$BURN_IN_DRY/swayosd-runtime.css"
     touch "$STATE_FILE"
 fi
 
@@ -242,3 +245,13 @@ waybar -c "$WAYBAR_RUNTIME" -s "$WAYBAR_CSS_RUNTIME" &
 
 # ── 7. Notification daemon in this boot's colours ────────────────────────
 "$REPO/sway/scripts/swaync-start.sh"
+# The volume/brightness/mic popups too.
+{
+  echo "@define-color look $LOOK;"
+  echo "@define-color click $CLICK;"
+  cat "$OSD_CSS_TEMPLATE"
+} > "$OSD_CSS_RUNTIME"
+
+
+# ── 8. Volume/brightness/mic popups in this boot's colours ───────────────
+"$REPO/sway/scripts/osd-start.sh" "$OSD_CSS_RUNTIME"
