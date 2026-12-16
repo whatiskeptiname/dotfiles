@@ -2,7 +2,8 @@
 """Display settings for sway, laid out like Windows' Settings > Display.
 
   displays.py          open the window ($mod+Shift+p, the brightness menu,
-                       or the notification when a screen is plugged in)
+                       or the notification when a screen is plugged in);
+                       while it's open, close it
   displays.py --watch  stay running (started by the sway config): applies
                        "Show only on ..." when screens come and go, and
                        offers the window when a new screen is connected
@@ -1162,6 +1163,11 @@ class App(Gtk.Application):
         self.window = None
 
     def do_activate(self):
+        # Mod+Shift+p while it's open closes it (undoing a change still
+        # waiting for Keep, as closing always does).
+        if self.window is not None and self.window.get_visible():
+            self.window.close()
+            return
         if self.window is None:
             try:
                 self.window = Window(self)
@@ -1175,8 +1181,8 @@ class App(Gtk.Application):
                 self.quit()
                 return
         self.window.present()
-        # Bring it to the screen in use (Mod+Shift+p again finds it there),
-        # but never the tablet's: that one may not be watched (or connected).
+        # Open it on the screen in use, but never the tablet's: that one may
+        # not be watched (or connected).
         outputs = [o for o in swaymsg("-t", "get_outputs") if o.get("active")]
         tablet = tablet_output()
         target = next((o["name"] for o in outputs if o.get("focused") and o["name"] != tablet), None) \

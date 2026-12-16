@@ -286,7 +286,7 @@ Log out and select **Sway** from your display manager, or run `sway` from a TTY.
 | `Mod+o` | File manager (Thunar) |
 | `Mod+n` | Toggle notification center (swaync) |
 | `Mod+Shift+n` | Toggle focus mode (mute all notifications / DND) |
-| `Mod+Shift+p` | Display settings: arrange screens, resolution, refresh rate, scale, orientation |
+| `Mod+Shift+p` | Display settings: arrange screens, resolution, refresh rate, scale, orientation (again: close it) |
 | `Mod+Shift+s` | Screenshot — select region → annotate (grim+slurp+swappy) |
 | `Mod+Escape` | Lock the screen |
 | `Mod+Shift+Delete` | Power menu (rofi) |
