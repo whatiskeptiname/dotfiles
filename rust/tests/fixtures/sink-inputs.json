@@ -1,0 +1,4 @@
+[{"index":7,"sink":54,"properties":{"application.name":"Firefox","media.name":"Some talk"}},
+ {"index":8,"sink":51,"properties":{"application.process.binary":"mpv","media.name":"Playback"}},
+ {"index":9,"sink":54,"properties":{"node.name":"output.loopback-share"}},
+ {"index":10,"sink":51,"properties":{}}]

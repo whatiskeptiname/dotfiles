@@ -198,7 +198,7 @@ if [[ $POSITION == top ]]; then PILL_MARGIN="8px 0 4px 0"; else PILL_MARGIN="4px
   cat "$COLORS_FILE"
   grep -v '@import' "$WAYBAR_CSS_TEMPLATE"
   echo "#pill-ws, #pill-system, #pill-clock, #pill-media, #pill-controls, #pill-tray { margin: $PILL_MARGIN; }"
-  # bar-menu.py and pomodoro-panel.py read the clock colour from this line.
+  # desk-ui menu and pomodoro-panel.py read the clock colour from this line.
   echo "#custom-pomodoro { color: $ACCENT; }"
   echo "#custom-notification { color: ${CONTROL_CELLS[3]}; }"
 } > "$WAYBAR_CSS_RUNTIME"

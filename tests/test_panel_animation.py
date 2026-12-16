@@ -41,7 +41,7 @@ def test_placing_is_a_speck():
 
 
 def test_panels_use_it_each_time_they_show():
-    for name in ("bar-menu.py", "pomodoro-panel.py"):
-        src = (REPO / "waybar/scripts" / name).read_text()
+    for name in ("rust/src/bin/desk-ui/menu.rs", "waybar/scripts/pomodoro-panel.py"):
+        src = (REPO / name).read_text()
         assert "POP_CSS" in src, f"{name} doesn't load the squeeze"
         assert re.search(r"replay_pop\([^)]*at_bottom", src), f"{name} doesn't replay it from the bar's edge"

@@ -1,0 +1,3 @@
+7 | Firefox · Some talk | True
+8 | mpv | False
+10 | App | False

@@ -1,17 +1,25 @@
 #!/bin/bash
-# Checks the bar's menus each have a level slider: volume (the output menu),
-# mic level (the mic menu) and brightness. Each starts at the device's level
-# and sets it when moved; moving a muted mic's slider unmutes it. Drives the
-# real menu (waybar/scripts/bar-menu.py) in the hidden test session, with
-# stand-in pactl and brightnessctl that only record what they're asked, so
-# the real volume, mic and screen are never touched.
+# Checks the bar's menus each have a working level slider: volume (the
+# output menu), mic level (the mic menu) and brightness. Each is opened the
+# way a click on the bar opens it (desk menu out|in|light), then a virtual
+# pointer (tests/vpointer.py) clicks a quarter of the way along its
+# slider (away from where the knob starts: a click on the knob grabs it),
+# which must set the level there; the mic starts muted, and turning
+# it up must unmute it. Runs the real menu (desk-ui menu) in the hidden test
+# session, with stand-in pactl and brightnessctl that only record what
+# they're asked, so the real volume, mic and screen are never touched.
+# Also checks each slider starts at the device's level (desk menu --list
+# reads the levels the way the menu does).
 # Usage: tests/menu-levels-check.sh   → "ok menu levels" or FAIL
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(dirname "$here")
 out=$(mktemp -d "${TMPDIR:-/tmp}/menu-levels.XXXXXX")
 trap '[[ -n ${KEEP:-} ]] || rm -rf "$out"' EXIT
+cargo build -q --release --manifest-path "$repo/rust/Cargo.toml" || { echo "FAIL: build"; exit 1; }
+desk=$repo/rust/target/release/desk
 BURN_IN_POSITION=top "$here/dry-run.sh" "$out/dry" > /dev/null
+cp "$out/dry/waybar-runtime.css" "$out/bar.css"
 mkdir "$out/bin"
 
 # Speaker at 40%, mic at 55% and muted; set-* commands are only recorded.
@@ -34,62 +42,37 @@ for a; do [[ \$a == set ]] && { echo "brightnessctl \$*" >> "$out/log"; exit 0; 
 echo "amdgpu_bl1,backlight,80,80%,100"
 BRIGHT
 chmod +x "$out/bin/"*
-
-cat > "$out/drive.py" <<DRIVE
-import importlib.util
-import sys
-sys.path.insert(0, "$repo/waybar/scripts")   # bar_css, levels: next to the menu
-spec =importlib.util.spec_from_file_location("bar_menu", "$repo/waybar/scripts/bar-menu.py")
-menu = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(menu)
-from gi.repository import GLib, Gtk
-
-app = Gtk.Application(application_id=None)
-report = open("$out/report", "w")
-steps = [("out", 30), ("in", 20), ("light", 50)]
-
-
-def activate(app):
-    app.hold()
-    panel = menu.Panel(app)
-
-    def step(i):
-        if i == len(steps):
-            app.release()
-            app.quit()
-            return False
-        direction, to = steps[i]
-        panel.show_menu(direction)
-        scale = getattr(panel, "scale", None)
-        start = int(scale.get_value()) if scale and scale.get_root() else "none"
-        print(direction, "start", start, file=report, flush=True)
-        if start != "none":
-            scale.set_value(to)
-        GLib.timeout_add(300, step, i + 1)
-        return False
-
-    GLib.timeout_add(500, step, 0)
-
-
-app.connect("activate", activate)
-app.run([])
-DRIVE
-
-SHOT_WAIT=0.2 SHOT_SETUP="PATH='$out/bin':\$PATH WAYBAR_RUNTIME_CONFIG='$out/dry/waybar-runtime.jsonc' \
-    timeout 20 python3 '$out/drive.py' > '$out/drive.log' 2>&1" \
-    "$here/nested-shot.sh" "$out/end.png" true > /dev/null 2>&1
+env=(PATH="$out/bin:$PATH" WAYBAR_RUNTIME_CONFIG="$out/dry/waybar-runtime.jsonc" WAYBAR_RUNTIME_CSS="$out/bar.css")
 
 fail=0
-want() {
-    grep -qxF "$1" "$2" 2>/dev/null \
-        || { echo "FAIL: no '$1' in $(basename "$2"): $(tr '\n' ';' < "$2" 2>/dev/null)"; fail=1; }
-}
-want "out start 40" "$out/report"
-want "in start 55" "$out/report"
-want "light start 80" "$out/report"
-want "set-sink-volume @DEFAULT_SINK@ 30%" "$out/log"
-want "set-source-volume @DEFAULT_SOURCE@ 20%" "$out/log"
-want "set-source-mute @DEFAULT_SOURCE@ 0" "$out/log"
-want "brightnessctl -q -c backlight set 50%" "$out/log"
-(( fail )) && { tail -5 "$out/drive.log" 2>/dev/null; exit 1; }
+levels=$(env "${env[@]}" "$desk" menu --list)
+for want in "light 80 %" "out level 40%" "in level 55%" "in muted"; do
+    grep -qxF "$want" <<< "$levels" || { echo "FAIL: the menu would start without '$want': $levels"; fail=1; }
+done
+
+# The menu opens centred under the pointer (x 700): 320 wide, so its slider
+# runs from about x 609 to 780, at y 105 (the bar is 46 high). A quarter
+# along: x 652.
+WAYBAR_RUNTIME_CSS="$out/bar.css" SHOT_WAIT=0.2 SHOT_SETUP="export ${env[*]}
+    '$repo/rust/target/release/desk-ui' menu --daemon > '$out/menu.log' 2>&1 &
+    '$here/vpointer.py' move 700 20 wait 30 > /dev/null 2>&1 &
+    sleep 2
+    for which in out in light; do
+        '$desk' menu \$which; sleep 1
+        '$here/vpointer.py' move 652 105 click wait 0.3 move 700 20 > /dev/null 2>&1
+        sleep 0.5; '$desk' menu \$which; sleep 0.5   # close it again
+    done
+" "$here/nested-shot.sh" "$out/end.png" true > /dev/null 2>&1
+
+# The level the click set, for each command (the last one sent).
+level_of() { grep -E "$1" "$out/log" 2>/dev/null | tail -1 | grep -oE '[0-9]+%' | tr -d %; }
+for c in "set-sink-volume @DEFAULT_SINK@" "set-source-volume @DEFAULT_SOURCE@" "brightnessctl -q -c backlight set"; do
+    n=$(level_of "^$c ")
+    if [[ -z $n ]] || (( n < 15 || n > 35 )); then
+        echo "FAIL: clicking a quarter along didn't set '$c' to about 25% (got '${n:-nothing}')"; fail=1
+    fi
+done
+grep -qxF "set-source-mute @DEFAULT_SOURCE@ 0" "$out/log" 2>/dev/null \
+    || { echo "FAIL: turning the muted mic up didn't unmute it"; fail=1; }
+(( fail )) && { echo "log: $(tr '\n' ';' < "$out/log" 2>/dev/null)"; tail -3 "$out/menu.log"; exit 1; }
 echo "ok menu levels"

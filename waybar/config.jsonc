@@ -193,8 +193,8 @@
         "format": "<span color='@CLICK3@' font_family='CaskaydiaCove Nerd Font'>{icon}</span> {percent:\u2007>3}%",
         "format-icons": ["󰖙", "", "󰖨"],
         "tooltip-format": "Screen brightness {percent}%\nClick: slider · Scroll: brighter / dimmer",
-        // Click: a brightness slider (scripts/bar-menu.sh).
-        "on-click": "~/.config/waybar/scripts/click.sh backlight ~/.config/waybar/scripts/bar-menu.sh light",
+        // Click: a brightness slider (desk menu light).
+        "on-click": "~/.config/waybar/scripts/click.sh backlight ~/.config/waybar/scripts/desk menu light",
         "on-scroll-up": "~/.config/waybar/scripts/click.sh --scroll backlight ~/.config/sway/scripts/brightness.sh raise",
         "on-scroll-down": "~/.config/waybar/scripts/click.sh --scroll backlight ~/.config/sway/scripts/brightness.sh lower"
     },
@@ -242,8 +242,8 @@
             "default-muted":    "󰝟"
         },
         "tooltip-format": "{desc} · {volume}%\nClick: pick output · Right-click: mute · Scroll: louder / quieter",
-        // Click: pick the output (scripts/bar-menu.sh). Right-click: mute.
-        "on-click": "~/.config/waybar/scripts/click.sh pulseaudio ~/.config/waybar/scripts/bar-menu.sh out",
+        // Click: the volume and outputs (desk menu out). Right-click: mute.
+        "on-click": "~/.config/waybar/scripts/click.sh pulseaudio ~/.config/waybar/scripts/desk menu out",
         "on-click-right": "~/.config/waybar/scripts/click.sh pulseaudio swayosd-client --output-volume mute-toggle",
         "on-scroll-up": "~/.config/waybar/scripts/click.sh --scroll pulseaudio swayosd-client --output-volume raise",
         "on-scroll-down": "~/.config/waybar/scripts/click.sh --scroll pulseaudio swayosd-client --output-volume lower"
@@ -256,8 +256,8 @@
         "exec": "~/.config/waybar/scripts/mic.sh",
         "return-type": "json",
         "format": "{}",
-        // Click: pick the mic (scripts/bar-menu.sh). Right-click: mute.
-        "on-click": "~/.config/waybar/scripts/click.sh custom-mic ~/.config/waybar/scripts/bar-menu.sh in",
+        // Click: the mic level and mics (desk menu in). Right-click: mute.
+        "on-click": "~/.config/waybar/scripts/click.sh custom-mic ~/.config/waybar/scripts/desk menu in",
         "on-click-right": "~/.config/waybar/scripts/click.sh custom-mic swayosd-client --input-volume mute-toggle",
         "on-scroll-up": "~/.config/waybar/scripts/click.sh --scroll custom-mic swayosd-client --input-volume raise",
         "on-scroll-down": "~/.config/waybar/scripts/click.sh --scroll custom-mic swayosd-client --input-volume lower"

@@ -55,7 +55,7 @@ def check_position(run):
 
 
 def check_clock_colour_line(run):
-    # bar-menu.py and pomodoro-panel.py read the clock colour from this line.
+    # desk-ui menu and pomodoro-panel.py read the clock colour from this line.
     assert re.search(r"^#custom-pomodoro \{ color: #[0-9a-fA-F]{6}; \}$", run.css, re.M), \
         "no '#custom-pomodoro { color: #RRGGBB; }' line"
 

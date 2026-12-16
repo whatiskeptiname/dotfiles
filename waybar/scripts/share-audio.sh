@@ -11,7 +11,7 @@
 #
 # and makes share_mic the default mic, so a call (any app) hears both. Only
 # apps moved to share_sink are heard, never the call itself, so the others
-# don't hear themselves back. bar-menu.py drives this: the "Share computer
+# don't hear themselves back. The mic menu (desk-ui menu) drives this: the "Share computer
 # audio" switch in the mic menu, and per-app switches in the output menu.
 #
 # "off" restores the mic that was in use and removes it all; apps still on
