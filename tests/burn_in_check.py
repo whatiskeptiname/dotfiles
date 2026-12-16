@@ -210,6 +210,18 @@ def check_osd_theme(run):
     assert "border-radius: 16px" in css, "OSD card not rounded like the menus"
 
 
+def check_no_tooltip_shows_markup(run):
+    # A built-in module without tooltip-format shows its format as the
+    # tooltip, markup and all ("<span color=...>").
+    for name in run.placed():
+        mod = run.config.get(name, {})
+        if name.startswith("custom/") or mod.get("tooltip") is False:
+            continue
+        if "<" in str(mod.get("format", "")):
+            assert "tooltip-format" in mod, f"{name}: tooltip would show raw markup"
+            assert "<" not in mod["tooltip-format"], f"{name}: markup in tooltip-format"
+
+
 def check_both_sides_occur(runs):
     seen = {r.side for r in runs}
     assert seen == {"unflipped", "flipped"}, f"only {seen} in {len(runs)} runs"
@@ -224,7 +236,7 @@ PER_RUN = [check_every_module_once, check_position, check_clock_colour_line,
            check_pill_groups, check_bar_geometry, check_sides,
            check_no_underlines, check_pill_margin_follows_position, check_click_jump_peaks_at_the_top,
            check_two_colours, check_muted_is_greyed_by_opacity, check_font, check_focused_workspace_tint,
-           check_launcher_theme, check_notification_theme, check_numbers_keep_their_width, check_osd_theme]
+           check_launcher_theme, check_notification_theme, check_numbers_keep_their_width, check_osd_theme, check_no_tooltip_shows_markup]
 ACROSS_RUNS = [check_both_sides_occur, check_system_order_varies]
 
 

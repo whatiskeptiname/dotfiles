@@ -181,6 +181,7 @@
         "device": "amdgpu_bl2",
         "format": "<span color='@CLICK@'>{icon}</span> {percent:\u2007>3}%",
         "format-icons": ["󰃞", "󰃟", "󰃠"],
+        "tooltip-format": "Screen brightness {percent}%\nClick: slider · Scroll: brighter / dimmer",
         // Click: a brightness slider (scripts/bar-menu.sh).
         "on-click": "~/.config/waybar/scripts/click.sh backlight ~/.config/waybar/scripts/bar-menu.sh light",
         "on-scroll-up": "~/.config/waybar/scripts/click.sh --scroll backlight swayosd-client --brightness raise",
@@ -229,7 +230,7 @@
             "default":          ["󰕿", "󰖀", "󰕾"],
             "default-muted":    "󰝟"
         },
-        "tooltip-format": "{desc} · {volume}%",
+        "tooltip-format": "{desc} · {volume}%\nClick: pick output · Right-click: mute · Scroll: louder / quieter",
         // Click: pick the output (scripts/bar-menu.sh). Right-click: mute.
         "on-click": "~/.config/waybar/scripts/click.sh pulseaudio ~/.config/waybar/scripts/bar-menu.sh out",
         "on-click-right": "~/.config/waybar/scripts/click.sh pulseaudio swayosd-client --output-volume mute-toggle",

@@ -66,7 +66,7 @@ emit() {
                        + " " + ("\u2007" * (4 - ($vol | length))) + $vol),
                 alt: $kind,
                 class: (if $s.mute then "muted" elif $vol == "0%" then "zero" else $kind end),
-                tooltip: "\($s.description | gsub("&"; "&amp;") | gsub("<"; "&lt;"))\n\(if $s.mute then "Muted" else "Mic: \($vol)" end)" }
+                tooltip: "\($s.description | gsub("&"; "&amp;") | gsub("<"; "&lt;"))\n\(if $s.mute then "Muted (\($vol))" else "Mic: \($vol)" end)\nClick: pick mic · Right-click: mute · Scroll: level" }
           end')
     # Written by this shell itself: once waybar is gone (it was restarted),
     # the write fails with SIGPIPE and the script ends instead of lingering.
