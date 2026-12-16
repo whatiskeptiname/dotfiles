@@ -294,6 +294,16 @@ def check_click_is_noticeable(run):
     assert re.search(r"box-shadow: 0 0 0 \d+px alpha\(@click", body), "no ripple in the accent"
 
 
+def check_brightness_icon_shows_the_level(run):
+    # Like the speaker's waves: a hollow sun when dim, longer rays in the
+    # middle, a solid sun when bright (waybar picks by percent, so scrolling
+    # changes it). Suns, not md-brightness_*: those look like gears at this
+    # size. All 1200 units wide in the font, so the cell keeps its size.
+    icons = run.config["backlight"].get("format-icons")
+    assert icons == ["\U000F0599", "\ue30d", "\U000F05A8"], f"brightness icons {icons!r}"
+    assert "{icon}" in run.config["backlight"]["format"], "brightness cell shows no icon"
+
+
 def check_both_sides_occur(runs):
     seen = {r.side for r in runs}
     assert seen == {"unflipped", "flipped"}, f"only {seen} in {len(runs)} runs"
@@ -308,7 +318,8 @@ PER_RUN = [check_every_module_once, check_position, check_clock_colour_line,
            check_pill_groups, check_bar_geometry, check_sides,
            check_no_underlines, check_pill_margin_follows_position, check_click_jump_peaks_at_the_top,
            check_two_colours, check_muted_is_greyed_by_opacity, check_font, check_focused_workspace_tint,
-           check_launcher_theme, check_notification_theme, check_numbers_keep_their_width, check_osd_theme, check_no_tooltip_shows_markup, check_cells_are_distinct, check_other_monitor_workspaces_marked, check_click_is_noticeable]
+           check_launcher_theme, check_notification_theme, check_numbers_keep_their_width, check_osd_theme, check_no_tooltip_shows_markup, check_cells_are_distinct, check_other_monitor_workspaces_marked, check_click_is_noticeable,
+           check_brightness_icon_shows_the_level]
 ACROSS_RUNS = [check_both_sides_occur, check_system_order_varies]
 
 

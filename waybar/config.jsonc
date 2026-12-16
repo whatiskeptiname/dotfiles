@@ -179,10 +179,12 @@
 
     "backlight": {
         "device": "amdgpu_bl2",
-        // A sun, as on macOS (the brightness glyphs look like a gear at this
-        // size); the number gives the level.
+        // A sun, as on macOS (the md-brightness glyphs look like a gear at
+        // this size), that shows the level like the speaker's waves: hollow
+        // when dim, longer rays in the middle, solid when bright. All three
+        // are the same width, so the cell keeps its size.
         "format": "<span color='@CLICK3@' font_family='CaskaydiaCove Nerd Font'>{icon}</span> {percent:\u2007>3}%",
-        "format-icons": ["󰖙"],
+        "format-icons": ["󰖙", "", "󰖨"],
         "tooltip-format": "Screen brightness {percent}%\nClick: slider · Scroll: brighter / dimmer",
         // Click: a brightness slider (scripts/bar-menu.sh).
         "on-click": "~/.config/waybar/scripts/click.sh backlight ~/.config/waybar/scripts/bar-menu.sh light",
