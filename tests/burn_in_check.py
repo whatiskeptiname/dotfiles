@@ -117,7 +117,8 @@ def check_pill_margin_follows_position(run):
 def check_click_jump_peaks_at_the_top(run):
     m = re.search(r"@keyframes click-jump \{(.*?)\n\}", run.css, re.S)
     assert m, "no click-jump keyframes"
-    assert re.search(r"30%\s*\{\s*margin-top: 0;\s*margin-bottom: 8px;", m.group(1)), m.group(1)
+    # Somewhere in it (after the press, see check_click_is_noticeable).
+    assert re.search(r"\d+%\s*\{\s*margin-top: 0;\s*margin-bottom: 8px;", m.group(1)), m.group(1)
 
 
 def theme(run):
@@ -277,6 +278,18 @@ def check_other_monitor_workspaces_marked(run):
     assert m and "@look" in m.group(1), "the workspace showing on another monitor isn't outlined in the accent"
 
 
+def check_click_is_noticeable(run):
+    # A left click on a cell (click.sh's click-jump) presses it into the bar,
+    # below where it rests (4px/4px), and sends a ripple in the accent out
+    # from its edge: a box-shadow ring, which takes no space.
+    m = re.search(r"@keyframes click-jump \{(.*?)\n\}", run.css, re.S)
+    assert m, "no click-jump animation"
+    body = m.group(1)
+    tops = [int(n) for n in re.findall(r"margin-top: (\d+)px", body)]
+    assert tops and max(tops) > 4, "the click doesn't press the cell into the bar"
+    assert re.search(r"box-shadow: 0 0 0 \d+px alpha\(@click", body), "no ripple in the accent"
+
+
 def check_both_sides_occur(runs):
     seen = {r.side for r in runs}
     assert seen == {"unflipped", "flipped"}, f"only {seen} in {len(runs)} runs"
@@ -291,7 +304,7 @@ PER_RUN = [check_every_module_once, check_position, check_clock_colour_line,
            check_pill_groups, check_bar_geometry, check_sides,
            check_no_underlines, check_pill_margin_follows_position, check_click_jump_peaks_at_the_top,
            check_two_colours, check_muted_is_greyed_by_opacity, check_font, check_focused_workspace_tint,
-           check_launcher_theme, check_notification_theme, check_numbers_keep_their_width, check_osd_theme, check_no_tooltip_shows_markup, check_cells_are_distinct, check_other_monitor_workspaces_marked]
+           check_launcher_theme, check_notification_theme, check_numbers_keep_their_width, check_osd_theme, check_no_tooltip_shows_markup, check_cells_are_distinct, check_other_monitor_workspaces_marked, check_click_is_noticeable]
 ACROSS_RUNS = [check_both_sides_occur, check_system_order_varies]
 
 
