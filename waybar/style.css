@@ -188,6 +188,16 @@
     margin: 4px 1px;
 }
 
+/* A workspace on another monitor than this bar's (only with 2+ connected:
+   the bar lists every monitor's workspaces) gets a small dot under its
+   number. GTK's CSS has no ::after, so the dot is a tiny gradient. */
+#workspaces button:not(.current_output) {
+    background-image: radial-gradient(circle, alpha(@text, 0.75) 1.5px, transparent 2px);
+    background-size: 6px 6px;
+    background-repeat: no-repeat;
+    background-position: 50% 90%;
+}
+
 #workspaces button:first-child { margin-left: 5px; }
 #workspaces button:last-child  { margin-right: 5px; }
 

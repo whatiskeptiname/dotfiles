@@ -265,6 +265,14 @@ def check_cells_are_distinct(run):
     assert "background-color: rgba(255, 255, 255, 0.05)" in body and "margin: 4px 2px" in body, body
 
 
+def check_other_monitor_workspaces_marked(run):
+    # With 2+ monitors, workspaces on another monitor than this bar's get a
+    # small dot under the number (waybar: all-outputs, .current_output).
+    assert run.config["sway/workspaces"].get("all-outputs") is True, "bar doesn't list every monitor's workspaces"
+    m = re.search(r"#workspaces button:not\(\.current_output\) \{([^}]*)\}", run.css)
+    assert m and "radial-gradient" in m.group(1), "workspaces on other monitors not marked"
+
+
 def check_both_sides_occur(runs):
     seen = {r.side for r in runs}
     assert seen == {"unflipped", "flipped"}, f"only {seen} in {len(runs)} runs"
@@ -279,7 +287,7 @@ PER_RUN = [check_every_module_once, check_position, check_clock_colour_line,
            check_pill_groups, check_bar_geometry, check_sides,
            check_no_underlines, check_pill_margin_follows_position, check_click_jump_peaks_at_the_top,
            check_two_colours, check_muted_is_greyed_by_opacity, check_font, check_focused_workspace_tint,
-           check_launcher_theme, check_notification_theme, check_numbers_keep_their_width, check_osd_theme, check_no_tooltip_shows_markup, check_cells_are_distinct]
+           check_launcher_theme, check_notification_theme, check_numbers_keep_their_width, check_osd_theme, check_no_tooltip_shows_markup, check_cells_are_distinct, check_other_monitor_workspaces_marked]
 ACROSS_RUNS = [check_both_sides_occur, check_system_order_varies]
 
 
