@@ -296,10 +296,13 @@ def check_other_monitor_workspaces_marked(run):
     assert "min-width" in screen, "the screen isn't as wide as the other chips"
     showing = rule("#workspaces button.visible:not(.current_output) label")
     assert "@look" in showing, "the workspace showing on another monitor isn't outlined in the accent"
-    # ...and filled like this monitor's active chip.
+    # Filled like this monitor's active chip only while that monitor has
+    # the focus (the pointer is there), as this monitor's chip is.
+    assert "background-color" not in showing, "filled even while the focus is on this monitor"
     fill = re.search(r"background(?:-color)?: (alpha\(@look, [\d.]+\))", rule("#workspaces button.focused"))
-    assert fill and f"background-color: {fill.group(1)}" in showing, \
-        "the workspace showing on another monitor isn't filled like the active chip"
+    focused = rule("#workspaces button.focused:not(.current_output) label")
+    assert fill and f"background-color: {fill.group(1)}" in focused, \
+        "the focused workspace on another monitor isn't filled like the active chip"
     # Hover, press and focus fill the screen, not the box around the stand.
     for state in (":hover", ".focused"):
         assert "background-color" in rule(f"#workspaces button{state}:not(.current_output) label"), \
