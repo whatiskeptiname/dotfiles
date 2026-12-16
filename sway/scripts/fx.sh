@@ -17,7 +17,7 @@ fx() {
 }
 
 fx shadows enable
-fx shadow_blur_radius 20
+fx shadow_blur_radius 10
 fx shadow_color '#00000070'
 fx default_dim_inactive 0.12
 fx dim_inactive_colors.unfocused '#000000FF'
