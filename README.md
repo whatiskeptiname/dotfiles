@@ -322,7 +322,12 @@ Runs on every sway start/reload and randomizes:
   140° around the colour wheel for things you click; the clock takes the hue
   between the two. The pair rotates from a fixed pool (all pairs cycle before
   any repeats). The launcher, notifications, menus and the focused window's
-  outline use the same colours.
+  outline use the same colours. On the bar each cell's icon is its own shade
+  of its side's colour, a few degrees of hue from its neighbours, and sits on
+  its own faint tile in the pill, so cells are easy to tell apart. Every
+  cell keeps one width as its value changes (tabular digits, padded numbers,
+  fixed-width icons), and tooltips say what the cell shows and what a click,
+  right-click or scroll does.
 
 ### Clock & Pomodoro (waybar, center — `waybar/scripts/pomodoro.sh`)
 One cell is both the clock and a pomodoro timer.

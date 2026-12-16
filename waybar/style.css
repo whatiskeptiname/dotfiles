@@ -30,11 +30,12 @@
 }
 
 /* Two colours, set per boot by burn-in.sh (@look, @click): icons of things
-   you look at and of things you click. Most icons get theirs from a
-   <span> in config.jsonc; these cells are all icon, so CSS does it. */
+   you look at and of things you click, each cell a few degrees of hue
+   from its neighbours (burn-in.sh fills the <span>s in config.jsonc, and
+   writes the notification cell's colour, which is all icon, after this
+   file). The media buttons take @click. */
 #custom-mpris-prev,
-#custom-mpris-next,
-#custom-notification { color: @click; }
+#custom-mpris-next { color: @click; }
 
 /* The pills. Their margin comes from burn-in.sh: 8px toward the screen
    edge and 4px toward the windows, flipped when the bar is at the bottom.
@@ -94,6 +95,24 @@
     margin: 4px 0;
     border-radius: 13px;
 }
+
+/* Tiles */
+#custom-cpu,
+#memory,
+#custom-gpu,
+#disk,
+#battery,
+#pulseaudio,
+#custom-mic,
+#backlight,
+#custom-notification {
+    background-color: rgba(255, 255, 255, 0.05);
+    margin: 4px 2px;
+}
+/* With the pills' 2px padding, tiles sit 4px from the pill's edge and 4px
+   apart: concentric with its 17px corners (tiles 13px). */
+#pill-system,
+#pill-controls { padding: 0 2px; }
 
 #custom-pomodoro { padding: 0 14px; }
 #tray            { padding: 0 12px; }

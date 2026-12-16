@@ -29,7 +29,7 @@ overrides=$(for k in "${!KIND[@]}"; do printf '%s\t%s\n' "$k" "${KIND[$k]}"; don
 emit() {
     local def json
     def=$(pactl get-default-source 2>/dev/null)
-    json=$(pactl -f json list sources 2>/dev/null | jq -c --arg n "$def" --arg click "${BAR_CLICK:-#c49cff}" --argjson kinds "$overrides" '
+    json=$(pactl -f json list sources 2>/dev/null | jq -c --arg n "$def" --arg click "${BAR_MIC:-${BAR_CLICK:-#c49cff}}" --argjson kinds "$overrides" '
         def badges: {
             laptop: "󰌢", headset: "󰋎", bluetooth: "󰂯",
             webcam: "󰖠", usb: "󰕓", share: "󱒃"

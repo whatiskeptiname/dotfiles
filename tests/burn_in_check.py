@@ -131,8 +131,7 @@ def check_two_colours(run):
     look, click = theme(run)
     raw = (run.path / "waybar-runtime.jsonc").read_text()
     assert "@LOOK@" not in raw and "@CLICK@" not in raw, "placeholders left in config"
-    assert f"<span color='{look}'>" in run.config["memory"]["format"], "memory icon not in look colour"
-    assert f"<span color='{click}'" in run.config["pulseaudio"]["format"], "volume icon not in click colour"
+    # (each cell's own shade of these: check_cells_are_distinct)
 
 
 def check_muted_is_greyed_by_opacity(run):
@@ -222,6 +221,50 @@ def check_no_tooltip_shows_markup(run):
             assert "<" not in mod["tooltip-format"], f"{name}: markup in tooltip-format"
 
 
+def hue_light(colour):
+    import colorsys
+    r, g, b = (int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    h, l, _s = colorsys.rgb_to_hls(r, g, b)
+    return h * 360, l
+
+
+def near(colour, family, degrees=20):
+    (h1, l1), (h2, l2) = hue_light(colour), hue_light(family)
+    return min(abs(h1 - h2), 360 - abs(h1 - h2)) <= degrees and abs(l1 - l2) <= 0.05
+
+
+def icon_colour(fmt):
+    m = re.search(r"<span color='(#[0-9a-fA-F]{6})'", fmt)
+    assert m, f"no icon colour in {fmt!r}"
+    return m.group(1)
+
+
+SYSTEM_CELLS = ["custom/cpu", "custom/gpu", "memory", "disk", "battery"]
+CONTROL_CELLS = ["pulseaudio", "backlight"]  # + the mic (mic.sh) and notifications (CSS)
+
+
+def check_cells_are_distinct(run):
+    # Each cell its own shade of its side's colour: a few degrees of hue
+    # apart, the same lightness, so the side still reads as one family.
+    look, click = theme(run)
+    system = [icon_colour(run.config[m]["format"]) for m in SYSTEM_CELLS]
+    assert len(set(system)) == len(system), f"system cells share colours: {system}"
+    assert all(near(c, look) for c in system), f"system colours stray from {look}: {system}"
+    note = re.search(r"#custom-notification \{ color: (#[0-9a-fA-F]{6}); \}", run.css)
+    assert note, "notification icon colour not set per cell"
+    controls = [icon_colour(run.config[m]["format"]) for m in CONTROL_CELLS] + [note.group(1)]
+    assert len(set(controls)) == len(controls), f"control cells share colours: {controls}"
+    assert all(near(c, click) for c in controls), f"control colours stray from {click}: {controls}"
+    # ...and each sits on its own faint tile inside the pill.
+    m = re.search(r"/\* Tiles \*/\n([^{]+)\{([^}]*)\}", run.css)
+    assert m, "no cell tile rule"
+    sel, body = m.group(1), m.group(2)
+    for cell in ("#custom-cpu", "#memory", "#custom-gpu", "#disk", "#battery",
+                 "#pulseaudio", "#custom-mic", "#backlight", "#custom-notification"):
+        assert cell in sel, f"{cell} has no tile"
+    assert "background-color: rgba(255, 255, 255, 0.05)" in body and "margin: 4px 2px" in body, body
+
+
 def check_both_sides_occur(runs):
     seen = {r.side for r in runs}
     assert seen == {"unflipped", "flipped"}, f"only {seen} in {len(runs)} runs"
@@ -236,7 +279,7 @@ PER_RUN = [check_every_module_once, check_position, check_clock_colour_line,
            check_pill_groups, check_bar_geometry, check_sides,
            check_no_underlines, check_pill_margin_follows_position, check_click_jump_peaks_at_the_top,
            check_two_colours, check_muted_is_greyed_by_opacity, check_font, check_focused_workspace_tint,
-           check_launcher_theme, check_notification_theme, check_numbers_keep_their_width, check_osd_theme, check_no_tooltip_shows_markup]
+           check_launcher_theme, check_notification_theme, check_numbers_keep_their_width, check_osd_theme, check_no_tooltip_shows_markup, check_cells_are_distinct]
 ACROSS_RUNS = [check_both_sides_occur, check_system_order_varies]
 
 

@@ -77,19 +77,33 @@ n_info, n_control = 5, 5
 info = [shade(h_info, 0.72 - i * 0.32 / (n_info - 1)) for i in range(n_info)]
 control = [shade(h_control, 0.72 - i * 0.32 / (n_control - 1)) for i in range(n_control)]
 clock = shade(h_clock, 0.62, 0.68)
+# Each bar cell its own shade: a few degrees of hue apart at the brightest
+# lightness, so neighbouring cells are told apart but each side still
+# reads as one colour (5 system cells, 4 controls).
+# The whole range slides away from red (15..345 stays clear) rather than
+# one step jumping out of the family.
+def steps(centre, offsets):
+    centre = min(max(centre % 360, 15 - min(offsets)), 345 - max(offsets))
+    return [shade((centre + d) / 360, 0.72) for d in offsets]
+info_cells = steps(h_info_deg, (-16, -8, 0, 8, 16))
+control_cells = steps(h_control_deg, (-12, -4, 4, 12))
 
-print(' '.join(info + control + [clock]))
+print(' '.join(info + control + [clock] + info_cells + control_cells))
 " "$HUE_INFO")"
 
 INFO_COLORS=("${THEME_COLORS[@]:0:5}")
 CONTROL_COLORS=("${THEME_COLORS[@]:5:5}")
 ACCENT="${THEME_COLORS[10]}"
+# Per-cell icon colours: cpu, gpu, memory, disk, battery; volume, mic,
+# brightness, notifications.
+INFO_CELLS=("${THEME_COLORS[@]:11:5}")
+CONTROL_CELLS=("${THEME_COLORS[@]:16:4}")
 # The two colours of the bar: icons of things you look at, and of things
 # you click (the brightest shade of each family). Scripts that print their
 # own icon (mic.sh) read them from the environment waybar inherits.
 LOOK="${INFO_COLORS[0]}"
 CLICK="${CONTROL_COLORS[0]}"
-export BAR_LOOK="$LOOK" BAR_CLICK="$CLICK"
+export BAR_LOOK="$LOOK" BAR_CLICK="$CLICK" BAR_MIC="${CONTROL_CELLS[1]}"
 
 # ── Clock separator (shifts pixels each boot) ────────────────────────────
 SEP_POOL=(":" "-" "_" " " "∶")
@@ -197,6 +211,9 @@ sed \
   -e "s|\"modules-right\": \[\"group/pill-media\", \"group/pill-controls\", \"group/pill-tray\"\]|\"modules-right\": [$MODULES_RIGHT]|" \
   -e "s|\"modules\": \[\"custom/cpu\", \"memory\", \"custom/gpu\", \"disk\", \"battery\"\]|\"modules\": [$(quoted "${INFO_SHUFFLED[@]}")]|" \
   -e "s|\"modules\": \[\"pulseaudio\", \"custom/mic\", \"backlight\", \"custom/notification\"\]|\"modules\": [$(quoted "${CONTROLS[@]}")]|" \
+  -e "s/@LOOK1@/${INFO_CELLS[0]}/g" -e "s/@LOOK2@/${INFO_CELLS[1]}/g" -e "s/@LOOK3@/${INFO_CELLS[2]}/g" \
+  -e "s/@LOOK4@/${INFO_CELLS[3]}/g" -e "s/@LOOK5@/${INFO_CELLS[4]}/g" \
+  -e "s/@CLICK1@/${CONTROL_CELLS[0]}/g" -e "s/@CLICK3@/${CONTROL_CELLS[2]}/g" \
   -e "s/@LOOK@/$LOOK/g" -e "s/@CLICK@/$CLICK/g" \
   -e "s/∶/$CLOCK_SEP/g" \
   "$WAYBAR_TEMPLATE" > "$WAYBAR_RUNTIME"
@@ -215,6 +232,7 @@ if [[ $POSITION == top ]]; then PILL_MARGIN="8px 0 4px 0"; else PILL_MARGIN="4px
   echo "#pill-ws, #pill-system, #pill-clock, #pill-media, #pill-controls, #pill-tray { margin: $PILL_MARGIN; }"
   # bar-menu.py and pomodoro-panel.py read the clock colour from this line.
   echo "#custom-pomodoro { color: $ACCENT; }"
+  echo "#custom-notification { color: ${CONTROL_CELLS[3]}; }"
 } > "$WAYBAR_CSS_RUNTIME"
 
 # The launcher's colours (rofi/spotlight.rasi imports this). click-tint is
@@ -227,6 +245,13 @@ echo "* { look: $LOOK; click: $CLICK; click-tint: ${CLICK}47; }" > "$ROFI_THEME_
   echo "@define-color click $CLICK;"
   cat "$SWAYNC_CSS_TEMPLATE"
 } > "$SWAYNC_CSS_RUNTIME"
+
+# The volume/brightness/mic popups too.
+{
+  echo "@define-color look $LOOK;"
+  echo "@define-color click $CLICK;"
+  cat "$OSD_CSS_TEMPLATE"
+} > "$OSD_CSS_RUNTIME"
 
 [[ -n ${BURN_IN_DRY:-} ]] && exit 0
 
@@ -245,13 +270,6 @@ waybar -c "$WAYBAR_RUNTIME" -s "$WAYBAR_CSS_RUNTIME" &
 
 # ── 7. Notification daemon in this boot's colours ────────────────────────
 "$REPO/sway/scripts/swaync-start.sh"
-# The volume/brightness/mic popups too.
-{
-  echo "@define-color look $LOOK;"
-  echo "@define-color click $CLICK;"
-  cat "$OSD_CSS_TEMPLATE"
-} > "$OSD_CSS_RUNTIME"
-
 
 # ── 8. Volume/brightness/mic popups in this boot's colours ───────────────
 "$REPO/sway/scripts/osd-start.sh" "$OSD_CSS_RUNTIME"
