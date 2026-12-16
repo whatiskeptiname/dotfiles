@@ -28,16 +28,13 @@ exec_always gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita'
 # Windows Border
 # ── Tune these ──────────────────────────
 set $border_width  2
-# Floating windows: the border is where you drag to resize them, so a wider
-# one (unfocused borders are transparent, so it mostly doesn't show).
-set $floating_border_width  5
 set $gaps_inner    10
 set $gaps_outer    1
 # ────────────────────────────────────────
 
 font pango:CaskaydiaCove Nerd Font Propo 10
 default_border pixel $border_width
-default_floating_border normal $floating_border_width
+default_floating_border normal $border_width
 titlebar_padding 4 2
 
 gaps inner $gaps_inner
@@ -182,9 +179,7 @@ input type:touchpad {
     bindsym $mod+f fullscreen
 
     # Toggle the current focus between tiling and floating mode
-    # Floating: a wider border to drag to resize it ($floating_border_width);
-    # tiled again: the thin one.
-    bindsym $mod+Shift+space floating toggle; [con_id=__focused__ floating] border pixel $floating_border_width; [con_id=__focused__ tiling] border pixel $border_width
+    bindsym $mod+Shift+space floating toggle
 
     # Swap focus between the tiling area and the floating area
     bindsym $mod+space focus mode_toggle
@@ -263,10 +258,10 @@ for_window [app_id="dotfiles.Displays"] floating enable, sticky enable
 # stays in view on every workspace. Chrome gives it no edges to drag, so it
 # gets a border of sway's: drag that to resize it (or Mod + right-drag). A
 # browser window with a Meet tab ends in " - Google Chrome" and stays tiled.
-# Opens at 348x511 inside the border (358x521 with it), a size picked by hand. Matched on
+# Opens at 348x511 (inside the border), a size picked by hand. Matched on
 # title changes too, as Chrome names the window after it appears; sway runs
 # it once per window, so a size you drag it to stays.
-for_window [app_id="google-chrome" title="^Meet - (?!.* - Google Chrome$)"] floating enable, sticky enable, border pixel $floating_border_width, resize set 358 px 521 px
+for_window [app_id="google-chrome" title="^Meet - (?!.* - Google Chrome$)"] floating enable, sticky enable, border pixel $border_width, resize set 352 px 515 px
 
 # Lock the screen
 bindsym $mod+Escape exec $HOME/.config/sway/scripts/lock.sh

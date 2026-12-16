@@ -580,20 +580,13 @@ Lock screen (`sway/scripts/lock.sh`):
 - 3px bright red border box on urgent windows
 - Blinking workspace indicator in waybar
 
-### Floating Windows
-- A 5px border (2px when tiled) to drag to resize them: Mod+Shift+space sets
-  it as it floats or tiles a window, and windows that open floating get it
-  too. Unfocused borders are transparent, so it mostly doesn't show
-  (`tests/floating-border-check.sh`)
-- Mod + left-drag moves one, Mod + right-drag resizes it from anywhere
-
 ### Google Meet
 - The meeting's own window (Chrome, titled "Meet - <meeting>") floats and is
   sticky, so it stays in view on every workspace; a browser window with a
   Meet tab stays tiled (`tests/meet-float-check.sh`)
-- Chrome gives that window no edges to drag, so it gets the floating border
-  of sway's: drag it to resize, or Mod + right-drag anywhere on the window
-- It opens at 348x511 (358x521 with the border); a size you drag it to
+- Chrome gives that window no edges to drag, so it gets a thin border of
+  sway's: drag it to resize, or Mod + right-drag anywhere on the window
+- It opens at 348x511 (352x515 with the border); a size you drag it to
   stays, as sway applies the rule once per window
 
 ### Usage Tracking (`activitywatch/aw-watcher-sway.py`)

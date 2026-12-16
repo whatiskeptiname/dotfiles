@@ -47,8 +47,8 @@ state() {  # $1: title → "floating sticky" / "tiled ..."
 meet=$(state 'Meet - Test meeting')
 tab=$(state 'Meet - Test meeting - Google Chrome')
 # A border of sway's own (pixel): Chrome gives this window no edges to drag.
-# Opens at the size set in the rule: 358x521 with its 5px border (348x511 inside).
-[[ $meet == "floating sticky pixel 358x521" ]] || { echo "FAIL: meeting window is '${meet:-missing}'"; exit 1; }
+# Opens at the size set in the rule: 352x515 with its border (348x511 inside).
+[[ $meet == "floating sticky pixel 352x515" ]] || { echo "FAIL: meeting window is '${meet:-missing}'"; exit 1; }
 [[ $tab == tiled* ]] || { echo "FAIL: browser window with a Meet tab is '${tab:-missing}'"; exit 1; }
 # The stand-in draws no frame of its own, so it gets a sway border anyway;
 # Chrome draws its own, which only the rule's "border pixel" replaces.
