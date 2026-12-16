@@ -179,8 +179,10 @@
 
     "backlight": {
         "device": "amdgpu_bl2",
-        "format": "<span color='@CLICK3@'>{icon}</span> {percent:\u2007>3}%",
-        "format-icons": ["󰃞", "󰃟", "󰃠"],
+        // A sun, as on macOS (the brightness glyphs look like a gear at this
+        // size); the number gives the level.
+        "format": "<span color='@CLICK3@' font_family='CaskaydiaCove Nerd Font'>{icon}</span> {percent:\u2007>3}%",
+        "format-icons": ["󰖙"],
         "tooltip-format": "Screen brightness {percent}%\nClick: slider · Scroll: brighter / dimmer",
         // Click: a brightness slider (scripts/bar-menu.sh).
         "on-click": "~/.config/waybar/scripts/click.sh backlight ~/.config/waybar/scripts/bar-menu.sh light",

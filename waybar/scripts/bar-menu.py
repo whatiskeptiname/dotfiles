@@ -436,7 +436,7 @@ class Panel(Gtk.ApplicationWindow):
     def build_slider(self, box):
         level = brightness()
         row = Gtk.Box(spacing=10, margin_start=6, margin_end=6, margin_top=4, margin_bottom=6)
-        row.append(Gtk.Label(label="\U000f00df", css_classes=["icon"]))
+        row.append(Gtk.Label(label="\U000f0599", css_classes=["icon"]))  # sun, as on the bar
         self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 100, 1)
         self.scale.set_value(level)
         self.scale.set_draw_value(False)
