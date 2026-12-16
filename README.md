@@ -97,7 +97,8 @@ sudo dnf install swaynotificationcenter
 ```
 
 Optional: SwayFX, a drop-in build of sway that adds rounded window corners,
-soft shadows, dimmed unfocused windows and blur behind the bar and menus.
+soft shadows (falling away from the bar, as if lit from it, so they flip
+when the bar does), dimmed unfocused windows and blur behind the bar and menus.
 The config works on both; `sway/scripts/fx.sh` sends the extra settings only
 when SwayFX is running. It replaces sway, and takes effect at the next login:
 ```bash

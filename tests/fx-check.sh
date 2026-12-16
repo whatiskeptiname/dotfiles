@@ -15,11 +15,22 @@ if ! cfg=$(sway -C -c "$repo/sway/config" 2>&1); then
 fi
 [ -x "$repo/sway/scripts/fx.sh" ] || { echo "FAIL: sway/scripts/fx.sh missing"; exit 1; }
 
-SHOT_WAIT=1 SHOT_SETUP="FX_STRICT=1 '$repo/sway/scripts/fx.sh' > '$out/stdout' 2>&1; echo \$? > '$out/status'; swaymsg -t get_version -r > '$out/version'" \
-    "$here/nested-shot.sh" "$out/shot.png" true > /dev/null 2>&1
-status=$(cat "$out/status" 2>/dev/null)
+# Once per bar edge: the shadows fall away from the bar (light from where
+# apps are launched), so the offset flips with it. FX_LOG records what was sent.
+setup=""
+for edge in top bottom; do
+    setup+="FX_STRICT=1 FX_LOG='$out/$edge.log' '$repo/sway/scripts/fx.sh' $edge > '$out/$edge.stdout' 2>&1; echo \$? > '$out/$edge.status'; "
+done
+SHOT_WAIT=1 SHOT_SETUP="$setup" "$here/nested-shot.sh" "$out/shot.png" true > /dev/null 2>&1
 fx=$(sway --version 2>/dev/null | grep -qi swayfx && echo swayfx || echo sway)
-if [ "$status" != 0 ] || [ -s "$out/stdout" ]; then
-    echo "FAIL: fx.sh on $fx exited '$status' with output:"; cat "$out/stdout"; exit 1
+for edge in top bottom; do
+    status=$(cat "$out/$edge.status" 2>/dev/null)
+    if [ "$status" != 0 ] || [ -s "$out/$edge.stdout" ]; then
+        echo "FAIL: fx.sh $edge on $fx exited '$status' with output:"; cat "$out/$edge.stdout"; exit 1
+    fi
+done
+if [ "$fx" = swayfx ]; then
+    grep -qsx "shadow_offset 0 4" "$out/top.log" || { echo "FAIL: bar on top: shadows don't fall downward"; exit 1; }
+    grep -qsx "shadow_offset 0 -4" "$out/bottom.log" || { echo "FAIL: bar at the bottom: shadows don't fall upward"; exit 1; }
 fi
 echo "ok fx ($fx)"

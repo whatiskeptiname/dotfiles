@@ -5,19 +5,25 @@
 # written in sway/config, so the same config still loads on plain sway
 # (which would reject these commands). On plain sway the first command
 # fails and nothing else is sent.
-# FX_STRICT=1 (tests/fx-check.sh) reports any command SwayFX rejects.
+# fx.sh [top|bottom]: the bar's edge this boot (burn-in.sh passes it). The
+# light comes from the bar, where apps are launched from, so window shadows
+# fall away from it: downward with the bar on top, upward at the bottom.
+# FX_STRICT=1 (tests/fx-check.sh) reports any command SwayFX rejects;
+# FX_LOG=<file> records every command sent.
 
 swaymsg corner_radius 12 > /dev/null 2>&1 || exit 0
 
 fx() {
     local out
-    if ! out=$(swaymsg "$@" 2>&1); then
+    [[ -n ${FX_LOG:-} ]] && echo "$*" >> "$FX_LOG"
+    if ! out=$(swaymsg -- "$@" 2>&1); then   # --: a negative number is not an option
         [[ -n ${FX_STRICT:-} ]] && echo "rejected: $* → $out"
     fi
 }
 
 fx shadows enable
 fx shadow_blur_radius 10
+if [[ ${1:-top} == bottom ]]; then fx shadow_offset 0 -4; else fx shadow_offset 0 4; fi
 fx shadow_color '#00000070'
 fx default_dim_inactive 0.12
 fx dim_inactive_colors.unfocused '#000000FF'

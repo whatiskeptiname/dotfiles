@@ -257,7 +257,7 @@ echo "* { look: $LOOK; click: $CLICK; click-tint: ${CLICK}47; }" > "$ROFI_THEME_
 
 # ── 5. Windows: outline the focused one in the click colour; SwayFX effects
 swaymsg "client.focused $CLICK #161226 #ececf4 $CLICK $CLICK"
-"$REPO/sway/scripts/fx.sh"
+"$REPO/sway/scripts/fx.sh" "$POSITION"   # shadows fall away from the bar
 
 # ── 6. Restart waybar ────────────────────────────────────────────────────
 # custom/cava is a continuous self-looping module (cava-viz.sh piping cava);
