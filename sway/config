@@ -242,8 +242,9 @@ bindsym --locked XF86AudioLowerVolume  exec swayosd-client --output-volume lower
 bindsym --locked XF86AudioMute         exec swayosd-client --output-volume mute-toggle
 bindsym --locked Prior                 exec sh -c 'wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle; wpctl get-volume @DEFAULT_AUDIO_SOURCE@ | grep -q MUTED && swayosd-client --custom-message "Mic Muted" --custom-icon microphone-sensitivity-muted || swayosd-client --custom-message "Mic Active" --custom-icon microphone-sensitivity-high'
 bindsym --locked XF86AudioMicMute      exec sh -c 'wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle; wpctl get-volume @DEFAULT_AUDIO_SOURCE@ | grep -q MUTED && swayosd-client --custom-message "Mic Muted" --custom-icon microphone-sensitivity-muted || swayosd-client --custom-message "Mic Active" --custom-icon microphone-sensitivity-high'
-bindsym --locked XF86MonBrightnessUp   exec swayosd-client --brightness raise
-bindsym --locked XF86MonBrightnessDown exec swayosd-client --brightness lower
+# brightness.sh: the popup's sun shows the level, like the bar's cell
+bindsym --locked XF86MonBrightnessUp   exec $HOME/.config/sway/scripts/brightness.sh raise
+bindsym --locked XF86MonBrightnessDown exec $HOME/.config/sway/scripts/brightness.sh lower
 
 # Screenshot
 bindsym $mod+Shift+s exec sh -c 'grim -g "$(slurp)" /tmp/screenshot.png && swappy -f /tmp/screenshot.png'

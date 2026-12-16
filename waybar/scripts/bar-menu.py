@@ -61,11 +61,12 @@ gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as LayerShell  # noqa: E402
 
 from bar_css import POP_CSS, controls_on_right, hold_lifted, menu_start, replay_pop, theme_colors  # noqa: E402  (next to this script)
+from levels import level_icon  # noqa: E402  (next to this script)
 
 HERE = Path(__file__).resolve().parent
 COLORS = HERE.parent / "colors" / "colors.dark.css"
 MIC_SCRIPT = HERE / "mic.sh"
-RUNTIME_CONFIG = Path("/tmp/waybar-runtime.jsonc")  # written by burn-in.sh
+RUNTIME_CONFIG = Path(os.environ.get("WAYBAR_RUNTIME_CONFIG", "/tmp/waybar-runtime.jsonc"))  # written by burn-in.sh
 # The bar cell each menu belongs to (its CSS id).
 CELLS = {"out": "pulseaudio", "in": "custom-mic", "light": "backlight"}
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
@@ -446,7 +447,10 @@ class Panel(Gtk.ApplicationWindow):
     def build_slider(self, box):
         level = brightness()
         row = Gtk.Box(spacing=10, margin_start=6, margin_end=6, margin_top=4, margin_bottom=6)
-        row.append(Gtk.Label(label="\U000f0599", css_classes=["icon"]))  # sun, as on the bar
+        # The sun the bar's cell shows for this level (it follows the slider).
+        self.suns = bar_config().get("backlight", {}).get("format-icons", ["\U000f0599"])
+        self.sun = Gtk.Label(label=level_icon(self.suns, level), css_classes=["icon"])
+        row.append(self.sun)
         self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 100, 1)
         self.scale.set_value(level)
         self.scale.set_draw_value(False)
@@ -473,6 +477,7 @@ class Panel(Gtk.ApplicationWindow):
     def on_slide(self, scale):
         level = int(round(scale.get_value()))
         self.value.set_text(f"{level}%")
+        self.sun.set_text(level_icon(self.suns, level))
         # Dragging fires this per pixel: apply the latest value at most
         # every 30 ms, without waiting on brightnessctl.
         if self.wanted is None:

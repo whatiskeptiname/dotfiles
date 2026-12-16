@@ -188,8 +188,8 @@
         "tooltip-format": "Screen brightness {percent}%\nClick: slider · Scroll: brighter / dimmer",
         // Click: a brightness slider (scripts/bar-menu.sh).
         "on-click": "~/.config/waybar/scripts/click.sh backlight ~/.config/waybar/scripts/bar-menu.sh light",
-        "on-scroll-up": "~/.config/waybar/scripts/click.sh --scroll backlight swayosd-client --brightness raise",
-        "on-scroll-down": "~/.config/waybar/scripts/click.sh --scroll backlight swayosd-client --brightness lower"
+        "on-scroll-up": "~/.config/waybar/scripts/click.sh --scroll backlight ~/.config/sway/scripts/brightness.sh raise",
+        "on-scroll-down": "~/.config/waybar/scripts/click.sh --scroll backlight ~/.config/sway/scripts/brightness.sh lower"
     },
 
     "pulseaudio": {
