@@ -28,7 +28,7 @@ cleanup() {
             kill "${p#/proc/}" 2>/dev/null
         # sway itself has cap_sys_nice, which hides its environment; its
         # command line (this run's config) still identifies it.
-        elif [[ $(tr '\0' ' ' < "$p/cmdline" 2>/dev/null) == "sway -c $rt/sway.cfg " ]]; then
+        elif [[ $(tr '\0' ' ' 2>/dev/null < "$p/cmdline") == "sway -c $rt/sway.cfg " ]]; then
             kill "${p#/proc/}" 2>/dev/null
         fi
     done
