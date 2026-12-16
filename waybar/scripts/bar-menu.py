@@ -22,7 +22,11 @@ renderer, which maps in ~2 ms and keeps it off the GPUs.
 Like pomodoro-panel.py it's a transparent layer over the whole output, so a
 click anywhere outside the menu (or Escape) hides it at once. It opens on
 the focused output (sway's focus follows the mouse, so that's the one you
-clicked), near the end of the bar that holds these icons.
+clicked), under the icon you clicked: sway reports where the pointer is
+to a new surface only once it moves, so on opening the menu asks sway to
+re-check what's under the (unmoved) pointer, which tells it. Until then
+it's invisible; if no answer comes within 0.2 s it opens near the end of
+the bar that holds these icons.
 """
 
 import fcntl
@@ -56,7 +60,7 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as LayerShell  # noqa: E402
 
-from bar_css import controls_on_right, hold_lifted, theme_colors  # noqa: E402  (next to this script)
+from bar_css import controls_on_right, hold_lifted, menu_start, theme_colors  # noqa: E402  (next to this script)
 
 HERE = Path(__file__).resolve().parent
 COLORS = HERE.parent / "colors" / "colors.dark.css"
@@ -368,7 +372,10 @@ class Panel(Gtk.ApplicationWindow):
         # it has been in: GTK also reports a leave when the layer appears
         # while the pointer is elsewhere, which would close it at once.
         self.entered = False
-        motion.connect("enter", lambda *_: setattr(self, "entered", True))
+        self.placing = False   # opened, waiting for the pointer's position
+        self.pointer_x = None  # where the pointer was last seen on this layer
+        motion.connect("enter", self.on_enter)
+        motion.connect("motion", lambda _c, x, _y: setattr(self, "pointer_x", x))
         motion.connect("leave", lambda *_: self.entered and self.set_visible(False))
         self.connect("unmap", lambda *_: hold_lifted(None, "bar-menu"))
         self.add_controller(motion)
@@ -409,15 +416,20 @@ class Panel(Gtk.ApplicationWindow):
         else:
             self.build_devices(box, direction)
 
-        # Near the end of the bar that holds these icons. (Not under the
-        # pointer: sway doesn't report it until it moves, and moving the menu
-        # then would make it jump as you reach for it.)
-        box.set_halign(Gtk.Align.END if controls_on_right(config) else Gtk.Align.START)
-        box.set_margin_start(SIDE_MARGIN)
-        box.set_margin_end(SIDE_MARGIN)
+        # Under the icon clicked (see the module docstring). Already open
+        # (switching menus), the pointer's position is known: place it now.
         hold_lifted(CELLS[direction], "bar-menu")
-        self.entered = False
-        self.present()
+        if self.get_visible() and self.pointer_x is not None:
+            self.place(self.pointer_x)
+        else:
+            self.place(None, config)
+            self.panel.set_opacity(0)
+            self.placing = True
+            self.entered = False
+            self.pointer_x = None
+            self.present()
+            GLib.timeout_add(20, self.ask_pointer)
+            GLib.timeout_add(200, self.stop_placing)
         if direction == "light":
             self.scale.grab_focus()  # arrow keys adjust it right away
 
@@ -563,6 +575,39 @@ class Panel(Gtk.ApplicationWindow):
         subprocess.Popen(["pavucontrol", f"--tab={tab}"], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.set_visible(False)
+
+    def place(self, x, config=None):
+        """Centre the menu under x, or with x None, near the end of the bar
+        that holds the audio icons (the fallback)."""
+        box = self.panel
+        if x is None:
+            box.set_halign(Gtk.Align.END if controls_on_right(config or bar_config()) else Gtk.Align.START)
+            box.set_margin_start(SIDE_MARGIN)
+            box.set_margin_end(SIDE_MARGIN)
+        else:
+            box.set_halign(Gtk.Align.START)
+            box.set_margin_start(menu_start(x, WIDTH, self.get_width()))
+            box.set_margin_end(0)
+
+    def ask_pointer(self):
+        """Make sway re-check what's under the pointer without moving it, so
+        this layer gets an enter event with the position (on_enter)."""
+        subprocess.Popen(["swaymsg", "seat - cursor move 0 0"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return False
+
+    def on_enter(self, _ctl, x, _y):
+        self.entered = True
+        self.pointer_x = x
+        if self.placing:
+            self.place(x)
+            self.stop_placing()
+
+    def stop_placing(self):
+        if self.placing:
+            self.placing = False
+            self.panel.set_opacity(1)
+        return False
 
     def on_key(self, _ctl, keyval, *_):
         if keyval == Gdk.KEY_Escape:

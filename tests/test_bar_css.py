@@ -74,3 +74,13 @@ def test_controls_on_left_when_sides_are_flipped():
     config = {"modules-left": ["group/pill-tray", "group/pill-controls", "group/pill-media"],
               "modules-right": ["group/pill-system", "group/pill-ws"]}
     assert bar_css.controls_on_right(config) is False
+
+
+def test_menu_opens_centred_under_the_pointer():
+    # A 320px menu under a click at x=1000 on a 1706px-wide screen.
+    assert bar_css.menu_start(1000, 320, 1706) == 840
+
+
+def test_menu_stays_on_screen_near_the_edges():
+    assert bar_css.menu_start(30, 320, 1706) == 10            # left edge
+    assert bar_css.menu_start(1700, 320, 1706) == 1706 - 320 - 10  # right edge

@@ -56,6 +56,12 @@ def focused_output():
         return None
 
 
+def menu_start(pointer_x, menu_width, output_width, margin=10):
+    """Left edge for a menu centred under the pointer, kept on screen."""
+    left = round(pointer_x - menu_width / 2)
+    return max(margin, min(left, output_width - menu_width - margin))
+
+
 def controls_on_right(config):
     """Whether the controls pill (volume, mic, brightness) is on the right
     of the bar, in the config burn-in.sh generated (it flips per boot)."""
