@@ -280,7 +280,7 @@ Log out and select **Sway** from your display manager, or run `sway` from a TTY.
 |-----|--------|
 | `Mod+Return` | Terminal (kitty) |
 | `Mod+d` | App launcher (rofi) |
-| `Mod+Tab` | Window switcher (rofi) |
+| `Mod+Tab` | Window switcher: most recent first, the previous window preselected (rofi) |
 | `Mod+c` | Google Chrome |
 | `Mod+p` | VS Code |
 | `Mod+o` | File manager (Thunar) |

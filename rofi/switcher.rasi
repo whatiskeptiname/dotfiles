@@ -1,0 +1,35 @@
+/* Window switcher (Mod+Tab, sway/scripts/window-switcher.sh): the
+   launcher's look (spotlight.rasi, this boot's colours) with bigger app
+   icons, a window list instead of a search for apps, and the window's
+   title first, its app and workspace dimmed after it. */
+@import "spotlight.rasi"
+
+window {
+    width:    640px;
+    y-offset: -80px;
+}
+
+icon-search {
+    filename: "preferences-system-windows-symbolic";
+}
+
+entry {
+    placeholder: "Switch to a window";
+}
+
+listview {
+    lines: 8;
+}
+
+element {
+    padding: 8px 12px;
+    spacing: 12px;
+}
+
+element-icon {
+    size: 32px;
+}
+
+element-text {
+    font: "Adwaita Sans 13";
+}
