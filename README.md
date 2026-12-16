@@ -331,7 +331,10 @@ Runs on every sway start/reload and randomizes:
   its own faint tile in the pill, so cells are easy to tell apart. Every
   cell keeps one width as its value changes (tabular digits, padded numbers,
   fixed-width icons), and tooltips say what the cell shows and what a click,
-  right-click or scroll does.
+  right-click or scroll does. They show after about a second of hovering, so
+  passing over the bar doesn't set them off: GTK 3's fixed 0.5 s, then the
+  bar's CSS keeps them invisible another 0.5 s and fades them in
+  (`tests/tooltip-delay-check.sh`).
 
 ### Clock & Pomodoro (waybar, center — `waybar/scripts/pomodoro.sh`)
 One cell is both the clock and a pomodoro timer.

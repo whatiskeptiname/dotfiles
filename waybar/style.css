@@ -298,6 +298,16 @@ tooltip {
     border-radius: 12px;
     background: rgba(22, 18, 38, 0.92);
     border: 1px solid @hairline;
+    /* Wait about a second in all: GTK 3 shows a tooltip after a fixed 0.5 s
+       (at once, moving from one cell to the next), which no setting
+       changes, so it stays invisible for another 0.5 s, then fades in. */
+    animation: tooltip-wait 600ms linear;
+}
+
+@keyframes tooltip-wait {
+    0%   { opacity: 0; }
+    80%  { opacity: 0; }
+    100% { opacity: 1; }
 }
 
 tooltip label {
