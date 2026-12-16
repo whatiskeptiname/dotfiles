@@ -1,6 +1,6 @@
 # dotfiles
 
-Sway + Waybar setup on Fedora (Wayland). Includes a legacy i3 + polybar config in `legacy/` (unmaintained, kept for reference).
+Sway + Waybar setup on Fedora (Wayland).
 
 ![Sway Screenshot](./images/multi_window_sway.png)
 
