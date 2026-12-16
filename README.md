@@ -100,8 +100,9 @@ Optional: SwayFX, a drop-in build of sway that adds rounded window corners,
 soft shadows (falling away from the bar, as if lit from it, so they flip
 when the bar does), dimmed unfocused windows, a short (160 ms) animation as
 windows open and close, and blur behind the bar and menus. The bar's menus
-and the pomodoro panel pop in on their own (a quick fade and grow, GTK CSS);
-rofi has no animations.
+and the pomodoro panel squeeze out of the bar on their own (a sliver at the
+bar's edge grows to full size, GTK CSS), fully opaque all along so the blur
+behind them never shows ahead of them; rofi has no animations.
 The config works on both; `sway/scripts/fx.sh` sends the extra settings only
 when SwayFX is running. It replaces sway, and takes effect at the next login:
 ```bash

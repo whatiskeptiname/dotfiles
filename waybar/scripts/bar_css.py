@@ -56,23 +56,35 @@ def focused_output():
         return None
 
 
-# The bar's panels (menus, pomodoro) pop in: a fade from nothing and a
-# grow from 96%, quick enough not to be in the way.
+# The bar's panels (menus, pomodoro) squeeze out of the bar: a sliver at the
+# bar's edge grows to full size with a slight overshoot. Fully opaque all
+# along: SwayFX blurs behind whatever is drawn, so a fade would show the
+# blurred area before the panel. While the menu waits to learn where the
+# pointer is (bar-menu.py) it's a speck, so no blurred area shows then
+# either (not invisible: GTK sends a window with nothing visible no
+# pointer events).
 POP_CSS = """
-@keyframes pop-in {
-    from { opacity: 0; transform: scale(0.96); }
-    to   { opacity: 1; transform: none; }
+@keyframes squeeze-out {
+    from { transform: scale(0.30, 0.06); }
+    70%  { transform: scale(1.01, 1.03); }
+    to   { transform: none; }
 }
-.panel.pop { animation: pop-in 140ms ease-out; }
+.panel.pop { animation: squeeze-out 180ms ease-out; }
+.panel.pop.from-top { transform-origin: top; }
+.panel.pop.from-bottom { transform-origin: bottom; }
+.panel.placing { transform: scale(0.01); }
 """
 
 
-def replay_pop(widget):
-    """Play the pop-in (POP_CSS) again as the panel shows: GTK starts a CSS
-    animation when its class appears, so take the class off and put it
-    back on the next turn of the main loop."""
+def replay_pop(widget, at_bottom):
+    """Play the squeeze (POP_CSS) again as the panel shows, out of the bar's
+    edge (at_bottom: the bar is at the bottom). GTK starts a CSS animation
+    when its class appears, so take the class off and put it back on the
+    next turn of the main loop."""
     from gi.repository import GLib
     widget.remove_css_class("pop")
+    widget.remove_css_class("from-top" if at_bottom else "from-bottom")
+    widget.add_css_class("from-bottom" if at_bottom else "from-top")
     GLib.idle_add(lambda: widget.add_css_class("pop") or False)
 
 

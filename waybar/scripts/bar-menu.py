@@ -340,6 +340,7 @@ class Panel(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Audio")
         self.direction = "out"
+        self.at_bottom = False  # where the bar is (show_menu)
 
         LayerShell.init_for_window(self)
         LayerShell.set_namespace(self, "bar-menu")
@@ -397,7 +398,8 @@ class Panel(Gtk.ApplicationWindow):
 
         box = self.panel
         bar_height = int(config.get("height", 30))
-        if config.get("position") == "bottom":
+        self.at_bottom = config.get("position") == "bottom"
+        if self.at_bottom:
             box.set_valign(Gtk.Align.END)
             box.set_margin_top(0)
             box.set_margin_bottom(bar_height + 6)
@@ -421,11 +423,14 @@ class Panel(Gtk.ApplicationWindow):
         hold_lifted(CELLS[direction], "bar-menu")
         if self.get_visible() and self.pointer_x is not None:
             self.place(self.pointer_x)
-            replay_pop(self.panel)
+            replay_pop(self.panel, self.at_bottom)
         else:
             self.place(None, config)
-            # All but invisible until placed; not 0: GTK gives a window
-            # whose only content is at opacity 0 no pointer events at all.
+            # A faint speck until placed (POP_CSS's .placing), so no blurred
+            # area shows; not invisible: GTK gives a window whose only
+            # content is at opacity 0 no pointer events at all.
+            self.panel.remove_css_class("pop")
+            self.panel.add_css_class("placing")
             self.panel.set_opacity(0.01)
             self.placing = True
             self.entered = False
@@ -614,8 +619,9 @@ class Panel(Gtk.ApplicationWindow):
     def stop_placing(self):
         if self.placing:
             self.placing = False
+            self.panel.remove_css_class("placing")
             self.panel.set_opacity(1)
-            replay_pop(self.panel)  # in place: pop in
+            replay_pop(self.panel, self.at_bottom)  # in place: squeeze out
         return False
 
     def on_key(self, _ctl, keyval, *_):

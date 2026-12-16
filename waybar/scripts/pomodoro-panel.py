@@ -278,7 +278,7 @@ class Panel(Gtk.ApplicationWindow):
             self.ticker = GLib.timeout_add(1000, lambda: self.refresh() is not None)
         self.entered = False
         self.present()
-        replay_pop(self.panel)
+        replay_pop(self.panel, at_bottom)
 
     def hide_panel(self):
         for spin in self.spins.values():
