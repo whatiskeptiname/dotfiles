@@ -300,7 +300,7 @@
    screen around the number shaped like the other chips (on its label: the
    same width and corners, 3px shorter) on a small stand under it (the
    button's background: a neck and a base). The one showing on that
-   monitor is in the accent. Hover, press and focus fill the screen, not
+   monitor is in the accent and filled like the active chip. Hover, press and focus fill the screen, not
    the box around the stand. Here, after the hover, press and focused
    rules: GTK doesn't count :not() towards a rule's weight, so these win
    only by coming later. */
@@ -323,7 +323,7 @@
 }
 
 #workspaces button.visible:not(.current_output) {
-    color: alpha(@text, 0.75);
+    color: #ffffff;
     background-color: transparent;
     background-image: linear-gradient(alpha(@look, 0.6), alpha(@look, 0.6)),
                       linear-gradient(alpha(@look, 0.6), alpha(@look, 0.6));
@@ -331,6 +331,7 @@
 
 #workspaces button.visible:not(.current_output) label {
     box-shadow: inset 0 0 0 1px alpha(@look, 0.6);
+    background-color: alpha(@look, 0.25);   /* like the active chip */
 }
 
 #workspaces button:hover:not(.current_output),

@@ -294,8 +294,12 @@ def check_other_monitor_workspaces_marked(run):
     assert f"border-radius: {radius}px" in screen, f"the screen's corners aren't the chips' {radius}px"
     assert "inset 0 0 0 1px" in screen, "no screen outline around the number"
     assert "min-width" in screen, "the screen isn't as wide as the other chips"
-    assert "@look" in rule("#workspaces button.visible:not(.current_output) label"), \
-        "the workspace showing on another monitor isn't outlined in the accent"
+    showing = rule("#workspaces button.visible:not(.current_output) label")
+    assert "@look" in showing, "the workspace showing on another monitor isn't outlined in the accent"
+    # ...and filled like this monitor's active chip.
+    fill = re.search(r"background(?:-color)?: (alpha\(@look, [\d.]+\))", rule("#workspaces button.focused"))
+    assert fill and f"background-color: {fill.group(1)}" in showing, \
+        "the workspace showing on another monitor isn't filled like the active chip"
     # Hover, press and focus fill the screen, not the box around the stand.
     for state in (":hover", ".focused"):
         assert "background-color" in rule(f"#workspaces button{state}:not(.current_output) label"), \
