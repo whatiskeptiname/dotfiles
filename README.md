@@ -576,6 +576,11 @@ Lock screen (`sway/scripts/lock.sh`):
 - 3px bright red border box on urgent windows
 - Blinking workspace indicator in waybar
 
+### Google Meet
+- The meeting's own window (Chrome, titled "Meet - <meeting>") floats and is
+  sticky, so it stays in view on every workspace; a browser window with a
+  Meet tab stays tiled (`tests/meet-float-check.sh`)
+
 ### Usage Tracking (`activitywatch/aw-watcher-sway.py`)
 Daily per-app time in the ActivityWatch dashboard (`http://localhost:5600`).
 Mainstream trackers (RescueTime, ActivityWatch's own watchers) count only the focused

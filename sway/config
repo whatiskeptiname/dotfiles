@@ -254,6 +254,12 @@ bindsym XF86Display exec $HOME/.config/sway/scripts/displays.py
 # "Keep" can't be left behind out of sight
 for_window [app_id="dotfiles.Displays"] floating enable, sticky enable
 
+# Google Meet's meeting window (Chrome, titled "Meet - <meeting>") floats and
+# stays in view on every workspace. A browser window with a Meet tab ends in
+# " - Google Chrome" and stays tiled. Matched on title changes too, as Chrome
+# names the window after it appears.
+for_window [app_id="google-chrome" title="^Meet - (?!.* - Google Chrome$)"] floating enable, sticky enable
+
 # Lock the screen
 bindsym $mod+Escape exec $HOME/.config/sway/scripts/lock.sh
 
