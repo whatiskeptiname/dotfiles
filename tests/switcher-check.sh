@@ -41,4 +41,12 @@ if [ "$out" != "$want" ]; then
     echo "FAIL: window list"; echo "--- got:"; printf '%s\n' "$out"; echo "--- want:"; printf '%s\n' "$want"
     exit 1
 fi
+# What rofi shows: the workspace number first (a long title can't push it
+# out of view), then the title, then the app's name dimmed.
+rows=$(SWAY_TREE="$d/tree.json" XDG_DATA_HOME="$d/none" XDG_DATA_DIRS="$d/data" \
+       "$repo/sway/scripts/window-switcher.sh" --rows | head -1)
+want_row='<span weight="bold" alpha="75%">1</span>   Bar &amp; &lt;b&gt;window&lt;/b&gt;  <span alpha="55%">Bar</span>'
+if [ "$rows" != "$want_row" ]; then
+    echo "FAIL: row"; echo "--- got:  $rows"; echo "--- want: $want_row"; exit 1
+fi
 echo "ok switcher"

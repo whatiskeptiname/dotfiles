@@ -1,8 +1,9 @@
 #!/bin/bash
 # Window switcher ($mod+Tab), in the launcher's style (rofi/switcher.rasi
 # over rofi/spotlight.rasi): every window, most recently used first, each
-# with its app's icon, its title, and the app and workspace dimmed after
-# it. The previous window is preselected, so $mod+Tab then Enter flips
+# with its app's icon, then its workspace number (before the title, so a
+# long title can't push it out of view), the title, and the app's name
+# dimmed. The previous window is preselected, so $mod+Tab then Enter flips
 # back. Tab or the arrows move down the list, Shift+Tab up; typing filters;
 # Enter or a click switches. ($mod+Tab again can't step through it: sway
 # takes its own bindings before rofi sees the keys, and a second rofi
@@ -12,6 +13,7 @@
 #   window-switcher.sh --list   print the list (tests): id, icon, title
 #                               (markup-escaped), app name, workspace,
 #                               tab-separated
+#   window-switcher.sh --rows   print the rows as rofi shows them (tests)
 # SWAY_TREE=<file> reads the tree from a file instead of sway (tests).
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 
@@ -67,12 +69,16 @@ while IFS=$'\t' read -r id app title ws; do
     title=$(escape "$title")
     ids+=("$id")
     listing+=("$id"$'\t'"$icon"$'\t'"$title"$'\t'"$name"$'\t'"$ws")
-    texts+=("$title  <span alpha=\"55%\">$(escape "$name") · $(escape "$ws")</span>")
+    texts+=("<span weight=\"bold\" alpha=\"75%\">$(escape "$ws")</span>   $title  <span alpha=\"55%\">$(escape "$name")</span>")
     icons+=("$icon")
 done < <(windows)
 
 if [ "${1:-}" = --list ]; then
     printf '%s\n' "${listing[@]}"
+    exit 0
+fi
+if [ "${1:-}" = --rows ]; then
+    printf '%s\n' "${texts[@]}"
     exit 0
 fi
 [ ${#ids[@]} -eq 0 ] && exit 1
