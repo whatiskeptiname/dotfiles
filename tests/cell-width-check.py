@@ -7,7 +7,7 @@ Pango in the bar's font, tabular digits on, as GTK draws it. Nothing is
 muted for real.
 
 Usage: tests/cell-width-check.py   → "ok cell widths" or FAIL (exit 1)
-System python3: needs gi (Pango), like tests/fake-mpris.py.
+System python3: needs gi (Pango).
 """
 import json, os, re, stat, subprocess, sys, tempfile
 from pathlib import Path

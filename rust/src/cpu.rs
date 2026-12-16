@@ -76,6 +76,64 @@ pub fn render(total: u32, temp: Option<u32>, freq: &str, fans: Option<&str>, cor
     Cell { text, tooltip, class: class.into(), percentage: Some(total) }
 }
 
+
+/// Where the readings come from, found once: hwmon numbers only change
+/// between boots.
+struct Sources {
+    temp: Option<std::path::PathBuf>,
+    freqs: Vec<std::path::PathBuf>,
+    sys: std::path::PathBuf,
+}
+
+impl Sources {
+    fn find() -> Self {
+        let sys = std::path::PathBuf::from("/sys");
+        let temp = sensors::hwmon(&sys, "k10temp").map(|d| d.join("temp1_input"));
+        let freqs = std::fs::read_dir("/sys/devices/system/cpu").map(|dir| {
+            let mut v: Vec<_> = dir.filter_map(|e| e.ok().map(|e| e.path().join("cpufreq/scaling_cur_freq")))
+                .filter(|p| p.exists()).collect();
+            v.sort();
+            v
+        }).unwrap_or_default();
+        Sources { temp, freqs, sys }
+    }
+
+    /// The average clock in GHz ("3.21"), or empty.
+    fn freq(&self) -> String {
+        let khz: Vec<u64> = self.freqs.iter().filter_map(|p| sensors::read_number(p)).collect();
+        if khz.is_empty() { return String::new(); }
+        format!("{:.2}", khz.iter().sum::<u64>() as f64 / khz.len() as f64 / 1e6)
+    }
+}
+
+/// `desk cpu`: prints the cell every second, for as long as the bar runs it.
+pub fn run() {
+    let sources = Sources::find();
+    let mut old = Vec::new();
+    let mut last = String::new();
+    loop {
+        let new = parse_stat(&std::fs::read_to_string("/proc/stat").unwrap_or_default());
+        if old.is_empty() {
+            // Nothing to compare the first reading with: take the next one soon.
+            old = new;
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            continue;
+        }
+        let u = usage(&old, &new);
+        let total = u.iter().find(|(n, _)| n == "cpu").map_or(0, |(_, p)| *p);
+        // Tctl from k10temp, the CPU's own sensor.
+        let temp = sources.temp.as_deref().and_then(sensors::read_number).map(|m| (m / 1000) as u32);
+        let fans = sensors::fans(&sources.sys);
+        let line = render(total, temp, &sources.freq(), fans.as_deref(), &cores_block(&u)).json();
+        if line != last {
+            crate::cell::print(&line);
+            last = line;
+        }
+        old = new;
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,62 +202,5 @@ mod tests {
         let c = render(100, None, "1.00", None, "X");
         assert_eq!(c.text, "100%");
         assert_eq!(c.tooltip, "Total: 100%  ·  1.00 GHz avg\n<tt><small>X</small></tt>");
-    }
-}
-
-/// Where the readings come from, found once: hwmon numbers only change
-/// between boots.
-struct Sources {
-    temp: Option<std::path::PathBuf>,
-    freqs: Vec<std::path::PathBuf>,
-    sys: std::path::PathBuf,
-}
-
-impl Sources {
-    fn find() -> Self {
-        let sys = std::path::PathBuf::from("/sys");
-        let temp = sensors::hwmon(&sys, "k10temp").map(|d| d.join("temp1_input"));
-        let freqs = std::fs::read_dir("/sys/devices/system/cpu").map(|dir| {
-            let mut v: Vec<_> = dir.filter_map(|e| e.ok().map(|e| e.path().join("cpufreq/scaling_cur_freq")))
-                .filter(|p| p.exists()).collect();
-            v.sort();
-            v
-        }).unwrap_or_default();
-        Sources { temp, freqs, sys }
-    }
-
-    /// The average clock in GHz ("3.21"), or empty.
-    fn freq(&self) -> String {
-        let khz: Vec<u64> = self.freqs.iter().filter_map(|p| sensors::read_number(p)).collect();
-        if khz.is_empty() { return String::new(); }
-        format!("{:.2}", khz.iter().sum::<u64>() as f64 / khz.len() as f64 / 1e6)
-    }
-}
-
-/// `desk cpu`: prints the cell every second, for as long as the bar runs it.
-pub fn run() {
-    let sources = Sources::find();
-    let mut old = Vec::new();
-    let mut last = String::new();
-    loop {
-        let new = parse_stat(&std::fs::read_to_string("/proc/stat").unwrap_or_default());
-        if old.is_empty() {
-            // Nothing to compare the first reading with: take the next one soon.
-            old = new;
-            std::thread::sleep(std::time::Duration::from_millis(200));
-            continue;
-        }
-        let u = usage(&old, &new);
-        let total = u.iter().find(|(n, _)| n == "cpu").map_or(0, |(_, p)| *p);
-        // Tctl from k10temp, the CPU's own sensor.
-        let temp = sources.temp.as_deref().and_then(sensors::read_number).map(|m| (m / 1000) as u32);
-        let fans = sensors::fans(&sources.sys);
-        let line = render(total, temp, &sources.freq(), fans.as_deref(), &cores_block(&u)).json();
-        if line != last {
-            crate::cell::print(&line);
-            last = line;
-        }
-        old = new;
-        std::thread::sleep(std::time::Duration::from_secs(1));
     }
 }

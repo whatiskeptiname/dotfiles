@@ -44,7 +44,7 @@ Sway + Waybar setup on Fedora (Wayland). Includes a legacy i3 + polybar config i
 | `libnotify` / `notify-send` | Popups for focus mode (DND), pomodoro phase changes and low battery |
 | `pipewire-utils` / `pw-play` | Plays the charger, low-battery and pomodoro sounds |
 | `sound-theme-freedesktop` | The sound files those use (`/usr/share/sounds/freedesktop/stereo/`) |
-| `playerctl` | MPRIS media control — drives the waybar music cell (`playerctld` daemon, autostarted by sway, makes it follow the active player) |
+| `playerctl` | MPRIS media control — its `playerctld` daemon (autostarted by sway) stands for the player you used last, which the waybar music cell (`desk media`) follows |
 | `cava` | Audio spectrum analyzer — feeds the waybar music cell's visualizer |
 
 ### Screenshot
@@ -546,10 +546,13 @@ Run by Claude Code's `Stop` and `Notification` hooks:
 - One notification per session, replaced by the next; a sound for each
 
 ### Music Cell (waybar, beside the clock)
-Visible whenever a player is **Playing** or **Paused** — only disappears when fully stopped:
-- **Prev / next** — dedicated buttons, `playerctl previous`/`next`
-- **Now playing** — scrolling marquee (artist - title), icon swaps play/pause with real status. The cell is a fixed 14 character slots wide (monospace, padded), so it never changes width with the title; wider scripts (CJK, emoji) are cut with an ellipsis
-- **Click the track name** — toggles play/pause (`playerctl play-pause`)
+Visible whenever a player is **Playing** or **Paused** — only disappears when fully stopped.
+`desk media` (`rust/src/media.rs`) talks to the players over D-Bus (MPRIS) and
+updates the cells only when a player changes something, or as a long title
+scrolls; it follows `playerctld` (the player you used last), like `playerctl`:
+- **Prev / next** — dedicated buttons (`desk media previous`/`next`)
+- **Now playing** — scrolling marquee (artist - title, or just the title when there's no artist), icon swaps play/pause with real status. The cell is a fixed 14 character slots wide (monospace, padded), so it never changes width with the title; wider scripts (CJK, emoji) are cut with an ellipsis
+- **Click the track name** — toggles play/pause (`desk media play-pause`)
 - **Cava spectrum visualizer** — 8-bar rainbow histogram driven by real audio (`waybar/scripts/cava-viz.sh`, config in `cava/`)
 - Always the module closest to the clock, whichever physical side it lands on (see OLED Burn-in Prevention above)
 

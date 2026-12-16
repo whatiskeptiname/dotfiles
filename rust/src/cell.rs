@@ -19,6 +19,17 @@ impl Cell {
     }
 }
 
+
+/// Sends a line to the bar. When the bar has gone (it closes the pipe on
+/// restart or reload) there's no one left to update: exit quietly.
+pub fn print(line: &str) {
+    use std::io::Write;
+    let mut out = std::io::stdout().lock();
+    if writeln!(out, "{line}").and_then(|()| out.flush()).is_err() {
+        std::process::exit(0);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -39,15 +50,5 @@ mod tests {
     fn leaves_out_a_missing_percentage() {
         let v: serde_json::Value = serde_json::from_str(&Cell::default().json()).unwrap();
         assert!(v.get("percentage").is_none());
-    }
-}
-
-/// Sends a line to the bar. When the bar has gone (it closes the pipe on
-/// restart or reload) there's no one left to update: exit quietly.
-pub fn print(line: &str) {
-    use std::io::Write;
-    let mut out = std::io::stdout().lock();
-    if writeln!(out, "{line}").and_then(|()| out.flush()).is_err() {
-        std::process::exit(0);
     }
 }

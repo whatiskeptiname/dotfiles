@@ -38,12 +38,16 @@
         "all-outputs": true
     },
 
+    // The media cells: desk media (rust/src/media.rs) follows the players
+    // over D-Bus and prints only when one changes (or as a long title
+    // scrolls), and the clicks go to the player the cells show.
     "custom/mpris-prev": {
-        "exec": "st=$(playerctl status 2>/dev/null); { [ \"$st\" = Playing ] || [ \"$st\" = Paused ]; } && printf '%s' '󰒮'",
+        "exec": "~/.config/waybar/scripts/desk media prev-button",
         "format": "{}",
         "hide-empty-text": true,
-        "interval": 1,
-        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-prev playerctl previous",
+        "restart-interval": 5,
+        "exec-on-event": false,
+        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-prev ~/.config/waybar/scripts/desk media previous",
         "tooltip": false
     },
 
@@ -52,7 +56,7 @@
     // the title's script (CJK and emoji are wider, Devanagari narrower);
     // what doesn't fit is cut with an ellipsis.
     "custom/mpris-now": {
-        "exec": "~/.config/waybar/scripts/mpris-now.sh",
+        "exec": "~/.config/waybar/scripts/desk media now",
         "format": "{}",
         "return-type": "json",
         "min-length": 14,
@@ -60,17 +64,18 @@
         "align": 0,   // left, so the play icon stays put when a title is narrower
         "hide-empty-text": true,
         "restart-interval": 5,
-        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-now playerctl play-pause",
+        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-now ~/.config/waybar/scripts/desk media play-pause",
         "exec-on-event": false,
         "tooltip": true   // the whole artist - title (the cell shows 12 characters)
     },
 
     "custom/mpris-next": {
-        "exec": "st=$(playerctl status 2>/dev/null); { [ \"$st\" = Playing ] || [ \"$st\" = Paused ]; } && printf '%s' '󰒭'",
+        "exec": "~/.config/waybar/scripts/desk media next-button",
         "format": "{}",
         "hide-empty-text": true,
-        "interval": 1,
-        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-next playerctl next",
+        "restart-interval": 5,
+        "exec-on-event": false,
+        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-next ~/.config/waybar/scripts/desk media next",
         "tooltip": false
     },
 
