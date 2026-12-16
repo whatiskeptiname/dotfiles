@@ -499,6 +499,8 @@ window.displays { background: rgba(22, 18, 38, 0.92); color: #ececf4; }
 .banner { background: alpha({accent}, 0.22); border-radius: 10px; padding: 10px 14px; }
 .error { color: #f7768e; font-size: 12px; }
 button.suggested { background: {accent}; color: #161226; font-weight: 700; border-radius: 10px; }
+.footer { padding: 10px 20px 14px 20px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.footer button { min-width: 84px; }
 switch:checked { background: {accent}; }
 window.identify-window { background: transparent; }
 .identify { background: rgba(22, 18, 38, 0.92); color: #ececf4; border-radius: 24px;
@@ -536,13 +538,27 @@ class Window(Gtk.ApplicationWindow):
         self.screens = entries()
         self.duplicate = bool(load_state().get("duplicate"))
         self.confirmed = copy.deepcopy((self.screens, self.duplicate))  # what Revert goes back to
+        self.opened = copy.deepcopy(self.confirmed)  # what Cancel goes back to
         self.selected = next((e["id"] for e in self.screens if e["active"]), None)
         self.drag = None
         self.countdown = None
         self.view = None  # canvas transform, frozen while dragging
 
-        outer = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
-        self.set_child(outer)
+        outer = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        root.append(outer)
+        # Always in view, below what scrolls: Cancel puts back the settings
+        # the window opened with and closes it; Done keeps them and closes.
+        footer = Gtk.Box(spacing=10, css_classes=["footer"])
+        footer.append(Gtk.Box(hexpand=True))
+        cancel = Gtk.Button(label="Cancel")
+        cancel.connect("clicked", lambda *_: self.cancel())
+        done = Gtk.Button(label="Done", css_classes=["suggested"])
+        done.connect("clicked", lambda *_: self.done())
+        footer.append(cancel)
+        footer.append(done)
+        root.append(footer)
+        self.set_child(root)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10,
                       margin_top=18, margin_bottom=18, margin_start=20, margin_end=20)
         # Drag any empty part (background, headings, text) to move the
@@ -629,6 +645,7 @@ class Window(Gtk.ApplicationWindow):
         if {e["id"] for e in fresh} != {e["id"] for e in self.screens}:
             self.stop_countdown()  # plugged/unplugged: start over from what's there
             self.confirmed = copy.deepcopy((fresh, self.duplicate))
+            self.opened = copy.deepcopy(self.confirmed)
         self.screens = fresh
         self.update_tablet()  # the stream may have stopped or started
         if self.current() is None:
@@ -750,6 +767,21 @@ class Window(Gtk.ApplicationWindow):
         sync_mirrors(self.screens)
         self.keep_pointer(at)
         self.rebuild()
+
+    def cancel(self):
+        """Put back the settings the window opened with, if anything changed
+        since, and close."""
+        self.stop_countdown()
+        if (self.screens, self.duplicate) != self.opened:
+            self.confirmed = copy.deepcopy(self.opened)
+            self.revert()
+        self.close()
+
+    def done(self):
+        """Keep the settings (a change waiting for Keep too) and close."""
+        if self.countdown:
+            self.keep()
+        self.close()
 
     def on_close(self, *_):
         if self.countdown:

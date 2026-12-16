@@ -442,6 +442,9 @@ Every change, moving a screen included, applies at once and asks "Keep these
 display settings?". Unless you keep it within 7 seconds, or if the window
 closes first, it goes back. Further changes in the meantime restart the 7
 seconds, and going back undoes all of them, to the settings you last kept.
+At the bottom, always in view, **Cancel** puts back the settings the window
+opened with (everything changed since, kept or not) and closes it; **Done**
+keeps them, a change still waiting included, and closes it.
 When a change shifts the screens (say one moves to the left of the laptop),
 the pointer stays on the window where you left it instead of landing on
 whatever is now under its old spot. Move the window by dragging any empty
