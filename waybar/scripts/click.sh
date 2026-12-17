@@ -76,7 +76,12 @@ set_rule() {  # on|off: add or remove this cell's rule (same inode: no rename)
 }
 
 set_rule on
-sleep "$hold" 9>&-
-# Only the latest event of a burst ends the animation.
-[ "$(<"$stamp")" = "$me" ] && set_rule off
+# Ending the animation waits in the background: waybar doesn't update a
+# cell that runs on a timer (the clock, the GPU) until its click command
+# has exited, so waiting here held the click's result back by $hold.
+{
+    sleep "$hold" 9>&-
+    # Only the latest event of a burst ends the animation.
+    [ "$(<"$stamp")" = "$me" ] && set_rule off
+} < /dev/null > /dev/null 2>&1 &
 exit 0
