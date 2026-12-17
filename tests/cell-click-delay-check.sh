@@ -1,8 +1,9 @@
 #!/bin/bash
-# Checks a click on a script cell shows its result at once. Waybar doesn't
-# update a cell that runs on a timer (custom/pomodoro, custom/gpu) until
-# that cell's click command has exited, so a click.sh that lingers for its
-# animation held the clock's date/time swap back by over half a second.
+# Checks a click on a script cell shows its result at once. The clock and
+# the GPU cell keep running and watch their state file for a click. (When
+# they ran on a timer, waybar didn't update them until the click command had
+# exited, so a click.sh that lingered for its animation held the clock's
+# date/time swap back by over half a second.)
 # In the hidden test session (its own runtime dir, so its own pomodoro
 # state): the bar, a virtual pointer clicking the clock, the bar grabbed
 # every frame; the clock must turn into the long date within 250 ms of

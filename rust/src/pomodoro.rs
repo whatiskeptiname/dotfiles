@@ -1,6 +1,7 @@
 //! The pomodoro panel's logic, apart from its window (desk-ui pomodoro):
 //! what it shows for the timer's state (pomodoro.sh info) and the settings
-//! file it saves for pomodoro.sh. All timer logic stays in pomodoro.sh.
+//! file it saves. The timer is pomodoro.sh's; the bar's cell (clock.rs)
+//! moves it on when a phase ends.
 
 use serde_json::Value;
 

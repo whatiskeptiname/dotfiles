@@ -20,6 +20,15 @@ impl Cell {
 }
 
 
+/// Whether the bar has gone: it has closed its end of our output pipe.
+/// For a cell with nothing to print, which wouldn't find out by writing.
+pub fn gone() -> bool {
+    let mut fd = libc::pollfd { fd: libc::STDOUT_FILENO, events: 0, revents: 0 };
+    // SAFETY: one valid pollfd; a zero timeout returns at once.
+    unsafe { libc::poll(&mut fd, 1, 0) };
+    fd.revents & libc::POLLERR != 0
+}
+
 /// Sends a line to the bar. When the bar has gone (it closes the pipe on
 /// restart or reload) there's no one left to update: exit quietly.
 pub fn print(line: &str) {

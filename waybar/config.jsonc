@@ -92,13 +92,13 @@
     // Started from the right-click panel, it shows the countdown; left-click
     // then swaps in the full date and time, middle-click pauses. The tooltip
     // is always the calendar. The '∶' argument is
-    // the clock separator burn-in.sh rotates.
+    // the clock separator burn-in.sh rotates. It runs as long as the bar
+    // does: each second, and at once when a click changes the timer's state.
     "custom/pomodoro": {
-        "exec": "~/.config/waybar/scripts/desk pomodoro status '∶'",
+        "exec": "~/.config/waybar/scripts/desk pomodoro --watch '∶'",
         "return-type": "json",
         "format": "{}",
-        "interval": 1,
-        "signal": 9,
+        "restart-interval": 5,
         "on-click": "~/.config/waybar/scripts/click.sh custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh view",
         "on-click-right": "~/.config/waybar/scripts/click.sh custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh panel",
         "on-click-middle": "~/.config/waybar/scripts/click.sh custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh pause",
@@ -119,17 +119,17 @@
         "tooltip": true
     },
 
+    // Runs as long as the bar does: every 2 s, and at once on a click.
     "custom/gpu": {
-        "exec": "~/.config/waybar/scripts/desk gpu",
+        "exec": "~/.config/waybar/scripts/desk gpu --watch",
         "on-click": "~/.config/waybar/scripts/click.sh custom-gpu ~/.config/waybar/scripts/desk gpu next",
-        "signal": 8,
         "return-type": "json",
         "format": "<span color='@LOOK2@'>{icon}</span> {text}",
         "format-icons": {
             "integrated": "󰌨",
             "dedicated": "󰾲"
         },
-        "interval": 2,
+        "restart-interval": 5,
         "tooltip": true
     },
 

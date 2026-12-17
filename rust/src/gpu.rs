@@ -1,27 +1,35 @@
-//! custom/gpu's update, `desk gpu [next]`: the shown GPU's usage, VRAM and
-//! temperature, every GPU in the tooltip. The same as gpu.sh, which it can
-//! stand in for (its cache of the last stats is its own file).
+//! custom/gpu: the shown GPU's usage, VRAM and temperature, every GPU in the
+//! tooltip. `desk gpu --watch` is the cell: it runs for as long as the bar
+//! does, reads the GPUs every 2 s and shows a click at once. `desk gpu`
+//! prints it once, the same as gpu.sh, which it can stand in for (its cache
+//! of the last stats is its own file).
 //!
-//! It runs every 2 s, so it must not wake a sleeping GPU: reading a PCI
+//! It must not wake a sleeping GPU: reading a PCI
 //! device's config space (lspci, nvidia-smi) powers it up. GPU names come
 //! from lspci once per boot (cached); the NVIDIA GPU is only queried while
-//! it's already awake.
+//! it's already awake, and by --watch only every 10 s while the cell shows
+//! another GPU (nvidia-smi is most of this cell's cost).
 //!
 //! `next` (the click) shows the next GPU at once: it moves the index and
-//! marks the last stats for reuse, and the redraw it asks the bar for
-//! shows those. The next regular update collects fresh ones.
+//! marks the last stats for reuse. --watch sees the index change; a bar that
+//! still runs the one-shot is asked for a redraw, which shows those stats.
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use crate::watch::FileWatch;
 use crate::{fig, paths, sensors};
 
 /// Must match format-icons in waybar/config.jsonc's custom/gpu module.
 const ICON_INTEGRATED: &str = "\u{f0328}"; // md-layers
 const ICON_DEDICATED: &str = "\u{f0fb2}"; // md-expansion_card_variant
-const SIGNAL: i32 = 8; // "signal" in config.jsonc
+const SIGNAL: i32 = 8; // the cell's "signal" in configs that run the one-shot
+/// How often --watch reads the GPUs, and the NVIDIA one while not shown.
+const EVERY: Duration = Duration::from_secs(2);
+const NVIDIA_EVERY: Duration = Duration::from_secs(10);
 
 /// One GPU's readings, as gpu.sh's "name|usage|vram_used|vram_total|temp"
 /// ("asleep" in usage, the rest empty, for a GPU that's powered off).
@@ -116,22 +124,45 @@ pub fn nvidia_line(line: &str) -> Option<[String; 5]> {
     Some([at(0), at(1), at(2), at(3), at(4)])
 }
 
-fn nvidia_stats(cache: &Path, nv_dev: Option<&Path>) -> Option<[String; 5]> {
-    if let Some(d) = nv_dev
-        && read(&d.join("power/runtime_status")).as_deref() != Some("active")
-    {
-        // Name as nvidia-smi last reported it (lspci would wake the GPU).
-        let name = cached_name(cache, "nvidia").unwrap_or_else(|| "NVIDIA GPU".into());
-        return Some([name, "asleep".into(), String::new(), String::new(), String::new()]);
+/// The NVIDIA GPU: its PCI device, and what nvidia-smi last said.
+struct Nvidia {
+    dev: Option<PathBuf>,
+    last: Option<([String; 5], Instant)>,
+}
+
+impl Nvidia {
+    /// Its stats: from nvidia-smi, or with `reuse` its last answer while
+    /// that's recent. Asleep is seen at once either way.
+    fn stats(&mut self, cache: &Path, reuse: bool) -> Option<[String; 5]> {
+        if let Some(d) = &self.dev
+            && read(&d.join("power/runtime_status")).as_deref() != Some("active")
+        {
+            self.last = None;
+            // Name as nvidia-smi last reported it (lspci would wake the GPU).
+            let name = cached_name(cache, "nvidia").unwrap_or_else(|| "NVIDIA GPU".into());
+            return Some([name, "asleep".into(), String::new(), String::new(), String::new()]);
+        }
+        if let Some((stats, at)) = &self.last
+            && reuse && at.elapsed() < NVIDIA_EVERY
+        {
+            return Some(stats.clone());
+        }
+        let out = crate::run::output(&["nvidia-smi",
+            "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
+            "--format=csv,noheader,nounits"]);
+        self.last = None;
+        let stats = nvidia_line(out.lines().next().unwrap_or(""))?;
+        if cached_name(cache, "nvidia").is_none() {
+            remember(cache, "nvidia", &stats[0]);
+        }
+        self.last = Some((stats.clone(), Instant::now()));
+        Some(stats)
     }
-    let out = crate::run::output(&["nvidia-smi",
-        "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
-        "--format=csv,noheader,nounits"]);
-    let stats = nvidia_line(out.lines().next().unwrap_or(""))?;
-    if cached_name(cache, "nvidia").is_none() {
-        remember(cache, "nvidia", &stats[0]);
+
+    /// Whether `gpu` is this one.
+    fn is(&self, gpu: &Gpu) -> bool {
+        self.last.as_ref().is_some_and(|(s, _)| s[0] == gpu.stats[0])
     }
-    Some(stats)
 }
 
 /// "integrated" when the GPU's DRM device is the one the firmware booted
@@ -175,34 +206,51 @@ fn active_card() -> (String, Option<PathBuf>) {
     if on_path("nvidia-smi") { ("nvidia".into(), None) } else { (String::new(), None) }
 }
 
-fn collect(cache: &Path) -> Vec<Gpu> {
-    let nv_dev = glob("/sys/bus/pci/devices", "", "").into_iter().find(|d| {
-        read(&d.join("vendor")).as_deref() == Some("0x10de")
-            && read(&d.join("class")).is_some_and(|c| c.starts_with("0x03"))
-    });
-    let (vendor, card) = active_card();
-    let mut gpus = Vec::new();
-    let active = match vendor.as_str() {
-        "amd" => card.as_deref().map(|c| amd_stats(cache, c)),
-        "nvidia" => nvidia_stats(cache, nv_dev.as_deref()),
-        _ => None,
-    };
-    if let Some(stats) = active {
-        gpus.push(Gpu { stats, label: "active".into(), kind: kind(&vendor, card.as_deref()) });
+/// What doesn't change while the bar runs: the card sway draws with and the
+/// NVIDIA GPU's device.
+struct Sources {
+    vendor: String,
+    card: Option<PathBuf>,
+    nvidia: Nvidia,
+    smi: bool,
+}
+
+impl Sources {
+    fn find() -> Sources {
+        let dev = glob("/sys/bus/pci/devices", "", "").into_iter().find(|d| {
+            read(&d.join("vendor")).as_deref() == Some("0x10de")
+                && read(&d.join("class")).is_some_and(|c| c.starts_with("0x03"))
+        });
+        let (vendor, card) = active_card();
+        Sources { vendor, card, nvidia: Nvidia { dev, last: None }, smi: on_path("nvidia-smi") }
     }
-    if vendor != "nvidia" && on_path("nvidia-smi")
-        && let Some(stats) = nvidia_stats(cache, nv_dev.as_deref())
-    {
-        gpus.push(Gpu { stats, label: "dedicated".into(), kind: "dedicated".into() });
-    }
-    for f in glob("/sys/class/drm", "card", "device/gpu_busy_percent") {
-        let Some(dir) = f.parent().filter(|_| f.is_file()) else { continue };
-        if card.as_deref() == Some(dir) {
-            continue;
+
+    /// Every GPU's stats, the one sway uses first; `reuse`: see Nvidia::stats.
+    fn collect(&mut self, cache: &Path, reuse: bool) -> Vec<Gpu> {
+        let card = self.card.as_deref();
+        let mut gpus = Vec::new();
+        let active = match self.vendor.as_str() {
+            "amd" => card.map(|c| amd_stats(cache, c)),
+            "nvidia" => self.nvidia.stats(cache, reuse),
+            _ => None,
+        };
+        if let Some(stats) = active {
+            gpus.push(Gpu { stats, label: "active".into(), kind: kind(&self.vendor, card) });
         }
-        gpus.push(Gpu { stats: amd_stats(cache, dir), label: "dedicated".into(), kind: kind("amd", Some(dir)) });
+        if self.vendor != "nvidia" && self.smi
+            && let Some(stats) = self.nvidia.stats(cache, reuse)
+        {
+            gpus.push(Gpu { stats, label: "dedicated".into(), kind: "dedicated".into() });
+        }
+        for f in glob("/sys/class/drm", "card", "device/gpu_busy_percent") {
+            let Some(dir) = f.parent().filter(|_| f.is_file()) else { continue };
+            if card == Some(dir) {
+                continue;
+            }
+            gpus.push(Gpu { stats: amd_stats(cache, dir), label: "dedicated".into(), kind: kind("amd", Some(dir)) });
+        }
+        gpus
     }
-    gpus
 }
 
 /// One GPU's tooltip section; `label` and `icon` may be empty.
@@ -266,13 +314,53 @@ fn index(path: &Path) -> usize {
     read(path).and_then(|s| s.parse().ok()).unwrap_or(0)
 }
 
-/// `desk gpu [next]`.
+fn line(gpus: &[Gpu], idx: usize) -> String {
+    if gpus.is_empty() {
+        return r#"{"text": "N/A", "tooltip": "No GPU detected"}"#.into();
+    }
+    let fans = sensors::fans(Path::new("/sys"));
+    render(gpus, idx % gpus.len(), fans.as_deref()).to_string()
+}
+
+/// The cell, for as long as the bar runs it.
+fn watch(state: &Path, names: &Path, cache: &Path, reuse: &Path) -> i32 {
+    let clicks = FileWatch::new(state);
+    let mut sources = Sources::find();
+    let mut gpus: Vec<Gpu> = Vec::new();
+    let mut last = String::new();
+    let mut show = |gpus: &[Gpu]| {
+        let new = line(gpus, index(state));
+        if new != last {
+            crate::cell::print(&new);
+            last = new;
+        }
+    };
+    loop {
+        let shown = (!gpus.is_empty()).then(|| &gpus[index(state) % gpus.len()]);
+        let nvidia_shown = shown.is_some_and(|g| sources.nvidia.is(g));
+        let new = sources.collect(names, !nvidia_shown);
+        if new.len() != gpus.len() {
+            save(cache, &new); // `next` counts them there
+        }
+        gpus = new;
+        show(&gpus);
+        if clicks.wait(EVERY) {
+            let _ = fs::remove_file(reuse); // for the one-shot only
+            show(&gpus); // the last stats at once, then fresh ones
+        }
+    }
+}
+
+/// `desk gpu [next|--watch]`.
 pub fn run(args: &[String]) -> i32 {
     let dir = paths::runtime();
     let (state, names, cache) = (dir.join("waybar-gpu-index"), dir.join("waybar-gpu-names"),
                                  dir.join("waybar-gpu-stats.json"));
     let reuse = dir.join("waybar-gpu-stats.json.reuse");
     let next = args.first().map(String::as_str) == Some("next");
+    if args.first().map(String::as_str) == Some("--watch") {
+        return watch(&state, &names, &cache, &reuse);
+    }
     if next {
         let n = load(&cache).len();
         if n > 0 {
@@ -288,23 +376,15 @@ pub fn run(args: &[String]) -> i32 {
         gpus = load(&cache);
     }
     if gpus.is_empty() {
-        gpus = collect(&names);
+        gpus = Sources::find().collect(&names, false);
         save(&cache, &gpus);
     }
-    if gpus.is_empty() {
-        if !next {
-            println!(r#"{{"text": "N/A", "tooltip": "No GPU detected"}}"#);
-        }
-        return 0;
-    }
-    let idx = index(&state);
-    if next {
-        let _ = fs::write(&state, format!("{}\n", (idx + 1) % gpus.len()));
+    if !next {
+        println!("{}", line(&gpus, index(&state)));
+    } else if !gpus.is_empty() {
+        let _ = fs::write(&state, format!("{}\n", (index(&state) + 1) % gpus.len()));
         refresh();
-        return 0;
     }
-    let fans = sensors::fans(Path::new("/sys"));
-    println!("{}", render(&gpus, idx % gpus.len(), fans.as_deref()));
     0
 }
 
@@ -323,6 +403,20 @@ mod tests {
         assert_eq!(nvidia_line("NVIDIA GeForce RTX 3060 Laptop GPU, 7, 12, 6144, 45").unwrap()[0],
                    "NVIDIA GeForce RTX 3060 Laptop GPU");
         assert_eq!(nvidia_line("  "), None);
+    }
+
+    #[test]
+    fn reuses_nvidia_smis_answer_only_while_recent_and_not_shown() {
+        let stats = ["RTX".to_string(), "7".into(), "12".into(), "6144".into(), "45".into()];
+        let cache = Path::new("/nonexistent/names");
+        let mut nv = Nvidia { dev: None, last: Some((stats.clone(), Instant::now())) };
+        assert_eq!(nv.stats(cache, true), Some(stats.clone()));
+        assert!(nv.is(&gpu(["RTX", "0", "0", "0", "0"], "dedicated", "dedicated")));
+        assert!(!nv.is(&gpu(["Radeon", "0", "0", "0", "0"], "active", "integrated")));
+        // Powered off since: said at once, and the old answer is forgotten.
+        nv.dev = Some("/nonexistent/device".into());
+        assert_eq!(nv.stats(cache, true).unwrap()[1], "asleep");
+        assert!(nv.last.is_none());
     }
 
     #[test]

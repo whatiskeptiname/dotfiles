@@ -9,12 +9,14 @@ const USAGE: &str = "usage: desk COMMAND
   cava        the bar's music visualiser (runs until the bar closes it)
   cpu         the bar's CPU cell (runs until the bar closes it)
   displays    --watch: applies the display settings as screens come and go
-  gpu         the bar's GPU cell; next: show the next GPU
+  gpu         the bar's GPU cell, once; --watch: for as long as the bar
+              runs it; next: show the next GPU
   media       now|prev-button|next-button: the media cells;
               play-pause|previous|next: their clicks
   menu        out|in|light: open or close the volume, mic or brightness menu;
               --list: what they'd show
-  pomodoro    status [SEP]: the bar's clock and pomodoro timer
+  pomodoro    status|--watch [SEP]: the bar's clock and pomodoro timer,
+              once or for as long as the bar runs it
   theme       HUE: the bar's colours for a hue (degrees)";
 
 fn main() {

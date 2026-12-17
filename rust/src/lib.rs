@@ -24,3 +24,4 @@ pub mod run;
 pub mod sensors;
 pub mod sway;
 pub mod theme;
+pub mod watch;

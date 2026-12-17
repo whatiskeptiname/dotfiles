@@ -165,7 +165,7 @@ pub fn players(conn: &Connection) -> Vec<Player> {
 }
 
 /// Wakes `tx` whenever a player changes (its properties) or one comes or goes.
-fn watch(conn: &Connection, tx: mpsc::Sender<()>) -> zbus::Result<()> {
+pub fn watch(conn: &Connection, tx: mpsc::Sender<()>) -> zbus::Result<()> {
     use zbus::message::Type::Signal;
     let rules = [
         zbus::MatchRule::builder().msg_type(Signal).interface("org.freedesktop.DBus.Properties")?

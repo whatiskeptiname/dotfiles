@@ -169,7 +169,7 @@ ln -s ~/Documents/self/dotfiles/sway/scripts/brightness.sh       ~/.config/sway/
 # The brightness popup's suns (sway/scripts/brightness.sh)
 mkdir -p ~/.local/share/icons/hicolor/scalable/status
 ln -s ~/Documents/self/dotfiles/icons/dotfiles-brightness-*-symbolic.svg ~/.local/share/icons/hicolor/scalable/status/
-chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh ~/Documents/self/dotfiles/sway/scripts/*.py
+chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh
 ```
 
 > **No `~/.config/sway/config.d/` needed.** Fedora's stock `/etc/sway/config`
@@ -200,6 +200,10 @@ ln -s ~/Documents/self/dotfiles/rofi/spotlight.rasi ~/.config/rofi/spotlight.ras
 mkdir -p ~/.config/swaync
 ln -s ~/Documents/self/dotfiles/swaync/config.json  ~/.config/swaync/config.json
 ln -s /tmp/swaync-runtime.css                       ~/.config/swaync/style.css
+# With an NVIDIA card beside the AMD one: keeps swaync off it (~100 MB less memory)
+mkdir -p ~/.config/systemd/user/swaync.service.d
+ln -s ~/Documents/self/dotfiles/swaync/systemd/no-nvidia.conf ~/.config/systemd/user/swaync.service.d/no-nvidia.conf
+systemctl --user daemon-reload
 ```
 
 Their colours follow the bar's, which change every boot: `burn-in.sh` writes
@@ -225,8 +229,8 @@ ln -s ~/Documents/self/dotfiles/starship/starship.toml ~/.config/starship.toml
 ### 7. Make scripts executable
 
 ```bash
-chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh ~/Documents/self/dotfiles/sway/scripts/*.py
-chmod +x ~/Documents/self/dotfiles/waybar/scripts/*.sh ~/Documents/self/dotfiles/waybar/scripts/*.py
+chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh
+chmod +x ~/Documents/self/dotfiles/waybar/scripts/*.sh
 ```
 
 ### 8. Fix wallpaper path
@@ -348,10 +352,10 @@ Runs on every sway start/reload and randomizes:
   bar's CSS keeps them invisible another 0.5 s and fades them in
   (`tests/tooltip-delay-check.sh`).
 
-### Clock & Pomodoro (waybar, center — `desk pomodoro status`, `waybar/scripts/pomodoro.sh`)
-One cell is both the clock and a pomodoro timer. The bar runs `desk pomodoro status` each
-second (4 ms a run; the bash `pomodoro.sh status` took ~16 ms); the clicks and the panel use
-`pomodoro.sh`, which keeps the timer's state
+### Clock & Pomodoro (waybar, center — `desk pomodoro --watch`, `waybar/scripts/pomodoro.sh`)
+One cell is both the clock and a pomodoro timer. `desk pomodoro --watch` runs as long as the
+bar does and updates on the second; the clicks and the panel use `pomodoro.sh`, which keeps
+the timer's state in a file. The cell watches that file, so a click shows at once
 - **Hover** — the month calendar, today underlined
 - **Left-click** — toggles the full date (`Thu, 2026-11-26 · 17∶47∶22`). While a
   pomodoro runs, it swaps the countdown for the full date and time instead
@@ -378,8 +382,10 @@ second (4 ms a run; the bash `pomodoro.sh status` took ~16 ms); the clicks and t
   the cell turns red at 80 °C. Hover: total usage, average clock, fans, per-core usage.
   `desk cpu` runs as long as the bar does and updates the cell each second, so
   waybar doesn't start a script every second
-- **GPU** — click cycles which GPU the cell shows (at once, from the last stats; fresh ones follow within 2 s); hover lists every GPU.
-  `desk gpu` runs every 2 s; it never wakes a sleeping GPU, and only asks `nvidia-smi` while the NVIDIA one is awake
+- **GPU** — click cycles which GPU the cell shows (at once, from the last stats; fresh ones follow); hover lists every GPU.
+  `desk gpu --watch` runs as long as the bar does and reads them every 2 s. It never wakes a
+  sleeping GPU, and asks `nvidia-smi` only while the NVIDIA one is awake: every 2 s while the
+  cell shows it, else every 10 s (so its numbers in the tooltip can be 10 s old)
 - **Fans** — both tooltips end with `Fans: X · Y RPM` (or `Fans: off`), from
   `rust/src/sensors.rs`. It reads the `lenovo_wmi_other` hwmon sensor; `yogafan`
   also exists on this Legion but always reads 0. The firmware runs both fans as a
@@ -555,7 +561,7 @@ scrolls; it follows `playerctld` (the player you used last), like `playerctl`:
 - **Prev / next** — dedicated buttons (`desk media previous`/`next`)
 - **Now playing** — scrolling marquee (artist - title, or just the title when there's no artist), icon swaps play/pause with real status. The cell is a fixed 14 character slots wide (monospace, padded), so it never changes width with the title; wider scripts (CJK, emoji) are cut with an ellipsis
 - **Click the track name** — toggles play/pause (`desk media play-pause`)
-- **Cava spectrum visualizer** — 8-bar rainbow histogram driven by real audio (`desk cava`, config in `cava/`)
+- **Cava spectrum visualizer** — 8-bar rainbow histogram driven by real audio (`desk cava`, config in `cava/`). It runs `cava` only while a player is playing or paused
 - Always the module closest to the clock, whichever physical side it lands on (see OLED Burn-in Prevention above)
 
 ### Notifications
@@ -645,7 +651,11 @@ effects, CPU per click and per scroll step. Each ref is unpacked with `git
 archive`, and its click script is pointed at the test bar, never the live one.
 Results so far are in `bench/results/`. The 2026-12-16 baseline is before the
 scripts move to Rust: most of the idle cost there is the bar starting scripts
-every second.
+every second. A run in which the bar wasn't there the whole time is done again.
+
+`bench/script-cost.sh [-r] [-o OUT.md] [CASE...]` measures each script on its own:
+CPU per run, or per minute for the ones that keep running, and how much of it is
+bash itself. `-r` adds the Rust versions (`desk ...`).
 
 ## Screen Sharing (Wayland / PipeWire)
 

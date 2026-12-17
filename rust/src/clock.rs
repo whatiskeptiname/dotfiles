@@ -1,13 +1,17 @@
-//! custom/pomodoro's update, `desk pomodoro status [SEP]`: the bar's clock,
-//! or the pomodoro countdown while a timer runs. The same as
+//! custom/pomodoro: the bar's clock, or the pomodoro countdown while a timer
+//! runs. `desk pomodoro --watch [SEP]` is the cell: it runs for as long as the
+//! bar does, updates on the second, and at once when pomodoro.sh (a click, the
+//! panel) changes the state. `desk pomodoro status [SEP]` prints it once, the same as
 //! `pomodoro.sh status`, which it can stand in for: the same state and
 //! settings files, the same lock, the same alerts when a phase ends. The
 //! tooltip's month calendar is built here instead of by cal(1).
 
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::paths;
+use crate::watch::FileWatch;
 
 const ICON_WORK: &str = "\u{f051b}"; // md-timer
 const ICON_BREAK: &str = "\u{f0176}"; // md-coffee
@@ -247,12 +251,53 @@ fn alert(c: &Conf, (title, body, sound): &Alert) {
     }
 }
 
-/// `desk pomodoro status [SEP]`.
-pub fn run(args: &[String]) -> i32 {
-    if args.first().map(String::as_str) != Some("status") {
-        eprintln!("usage: desk pomodoro status [SEP]");
-        return 2;
+/// The cell's line for now, after moving past a phase that has ended (with
+/// its alert). The lock is pomodoro.sh's too, so a phase ends only once
+/// however many bars and clicks there are. None without a runtime folder.
+fn update(sep: &str) -> Option<String> {
+    let dir = paths::runtime();
+    let lock = std::fs::File::create(dir.join("waybar-pomodoro.lock")).ok()?;
+    // SAFETY: flock on an open file; released when it closes.
+    unsafe { libc::flock(std::os::fd::AsRawFd::as_raw_fd(&lock), libc::LOCK_EX) };
+    let path = state_path();
+    let mut s = state(&std::fs::read_to_string(&path).unwrap_or_default());
+    let c = conf(&std::fs::read_to_string(conf_path()).unwrap_or_default());
+    // Not time(2): its clock can be a few ms behind, the previous second
+    // right after a tick.
+    let now = since_epoch().as_secs() as i64;
+    if let Some(a) = advance(&mut s, &c, now) {
+        alert(&c, &a);
+        save(&path, &s);
     }
+    let (text, class) = cell(&s, now, sep);
+    Some(json(&text, &tooltip(now), &class))
+}
+
+fn state_path() -> PathBuf {
+    paths::runtime().join("waybar-pomodoro")
+}
+
+fn since_epoch() -> Duration {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+}
+
+/// The cell, for as long as the bar runs it.
+fn watch(sep: &str) -> i32 {
+    let file = FileWatch::new(&state_path());
+    let mut last = String::new();
+    loop {
+        let Some(line) = update(sep) else { return 1 };
+        if line != last {
+            crate::cell::print(&line);
+            last = line;
+        }
+        // To the next second, or a click.
+        file.wait(Duration::from_nanos(1_000_000_000 - u64::from(since_epoch().subsec_nanos())));
+    }
+}
+
+/// `desk pomodoro status|--watch [SEP]`.
+pub fn run(args: &[String]) -> i32 {
     let sep = args.get(1).map_or(":", String::as_str);
     // SAFETY: still one thread; tzset and setlocale read what's set here.
     unsafe {
@@ -260,22 +305,17 @@ pub fn run(args: &[String]) -> i32 {
         tzset();
         libc::setlocale(libc::LC_TIME, c"".as_ptr());
     }
-    let c = conf(&std::fs::read_to_string(conf_path()).unwrap_or_default());
-    let dir = paths::runtime();
-    let Ok(lock) = std::fs::File::create(dir.join("waybar-pomodoro.lock")) else { return 1 };
-    // SAFETY: flock on an open file; released when it closes at exit.
-    unsafe { libc::flock(std::os::fd::AsRawFd::as_raw_fd(&lock), libc::LOCK_EX) };
-    let path = dir.join("waybar-pomodoro");
-    let mut s = state(&std::fs::read_to_string(&path).unwrap_or_default());
-    // SAFETY: time(NULL) only returns the time.
-    let now = unsafe { libc::time(std::ptr::null_mut()) } as i64;
-    if let Some(a) = advance(&mut s, &c, now) {
-        alert(&c, &a);
-        save(&path, &s);
+    match args.first().map(String::as_str) {
+        Some("--watch") => watch(sep),
+        Some("status") => update(sep).map_or(1, |line| {
+            println!("{line}");
+            0
+        }),
+        _ => {
+            eprintln!("usage: desk pomodoro status|--watch [SEP]");
+            2
+        }
     }
-    let (text, class) = cell(&s, now, sep);
-    println!("{}", json(&text, &tooltip(now), &class));
-    0
 }
 
 #[cfg(test)]

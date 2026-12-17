@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The bar runs desk gpu (rust/src/gpu.rs) now. This stays as what
+# The bar runs desk gpu --watch (rust/src/gpu.rs) now. This stays as what
 # tests/rust-cells-check.sh and bench/script-cost.sh compare it with.
 
 state_file="${XDG_RUNTIME_DIR:-/tmp}/waybar-gpu-index"

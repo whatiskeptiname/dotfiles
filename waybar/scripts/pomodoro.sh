@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pomodoro timer that doubles as the bar's clock (custom/pomodoro).
-# The bar's update each second is desk pomodoro status (rust/src/clock.rs),
-# which reads and advances the same state; `status` here is what
+# The bar's cell is desk pomodoro --watch (rust/src/clock.rs),
+# which watches, reads and advances the same state; `status` here is what
 # tests/rust-cells-check.sh compares it with.
 #
 #   idle     shows the clock; left-click toggles the long date (as the
@@ -29,7 +29,7 @@ AUTOSTART=0               # start the next work session when a break ends
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/waybar-pomodoro.conf"
 [ -f "$conf" ] && . "$conf"
 TZ=Asia/Kathmandu; export TZ
-SIGNAL=9                                # must match "signal" in config.jsonc
+SIGNAL=9   # redraws a bar whose config still runs `status` on a timer ("signal": 9)
 
 dir="${XDG_RUNTIME_DIR:-/tmp}"
 state="$dir/waybar-pomodoro"

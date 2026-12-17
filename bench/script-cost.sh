@@ -29,7 +29,7 @@ done
 shift $((OPTIND - 1))
 w=$(mktemp -d "${TMPDIR:-/tmp}/script-cost.XXXXXX")
 trap '[[ -n ${KEEP:-} ]] || rm -rf "$w"' EXIT
-cargo build -q --release --manifest-path "$repo/rust/Cargo.toml" || { echo "FAIL: build"; exit 1; }
+cargo build -q --release --bins --examples --manifest-path "$repo/rust/Cargo.toml" || { echo "FAIL: build"; exit 1; }
 "$repo/tests/dry-run.sh" "$w/dry" > /dev/null
 cp "$w/dry/waybar-runtime.css" "$w/live.css"
 mkdir -p "$w/stubs" "$w/playing" "$w/times" "$w/conf" "$w/pomo-idle" "$w/pomo-run" "$w/gpu"
@@ -55,6 +55,7 @@ cat > "$w/claude.json" <<'EOF'
 EOF
 
 s=$repo/sway/scripts b=$repo/waybar/scripts d="$repo/rust/target/release/desk"
+fake=$repo/rust/target/release/examples/fake-mpris   # a stand-in player
 cases=(
     # what starting any case costs (the shell that runs it): subtract it
     "nothing=each:60:/bin/true"
@@ -89,10 +90,12 @@ cases=(
 if (( rust )); then
     cases+=(
         "rust-pomodoro-status-idle=each:60:env XDG_RUNTIME_DIR=$w/pomo-idle XDG_CONFIG_HOME=$w/conf $d pomodoro status ∶"
-        "rust-pomodoro-status-running=each:60:env XDG_RUNTIME_DIR=$w/pomo-run XDG_CONFIG_HOME=$w/conf $d pomodoro status ∶"
         "rust-gpu=each:30:env XDG_RUNTIME_DIR=$w/gpu $d gpu"
-        "rust-cava-viz-idle=for:60:$d cava"
-        "rust-cava-viz-playing=for:60:env PATH=$w/playing:$PATH $d cava"
+        # as the bar runs them
+        "rust-pomodoro-watch=for:60:env XDG_RUNTIME_DIR=$w/pomo-idle XDG_CONFIG_HOME=$w/conf $d pomodoro --watch ∶"
+        "rust-gpu-watch=for:60:env XDG_RUNTIME_DIR=$w/gpu $d gpu --watch"
+        "rust-cava-idle=for:60:$d cava"
+        "rust-cava-playing=for:60:bash -c '$fake A B & exec $d cava'"
     )
 fi
 if (( $# )); then  # only the named ones
