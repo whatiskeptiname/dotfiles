@@ -4,6 +4,7 @@
 //! windows: the bar's menus and panels).
 
 pub mod audio;
+pub mod aw;
 pub mod backlight;
 pub mod barconf;
 pub mod cell;

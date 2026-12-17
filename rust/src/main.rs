@@ -2,19 +2,21 @@
 //! `desk cpu` is the bar's CPU cell, and so on. (The GTK windows are
 //! desk-ui.)
 
-use desk::{cpu, media, menu, theme};
+use desk::{aw, cpu, media, menu, theme};
 
 const USAGE: &str = "usage: desk COMMAND
-  cpu    the bar's CPU cell (runs until the bar closes it)
-  media  now|prev-button|next-button: the media cells;
-         play-pause|previous|next: their clicks
-  menu   out|in|light: open or close the volume, mic or brightness menu;
-         --list: what they'd show
-  theme  HUE: the bar's colours for a hue (degrees)";
+  aw-watcher  the ActivityWatch watcher for sway (runs until sway ends)
+  cpu         the bar's CPU cell (runs until the bar closes it)
+  media       now|prev-button|next-button: the media cells;
+              play-pause|previous|next: their clicks
+  menu        out|in|light: open or close the volume, mic or brightness menu;
+              --list: what they'd show
+  theme       HUE: the bar's colours for a hue (degrees)";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
+        Some("aw-watcher") => std::process::exit(aw::run()),
         Some("cpu") => cpu::run(),
         Some("media") => std::process::exit(media::run(&args[1..])),
         Some("menu") => std::process::exit(menu::run(&args[1..])),

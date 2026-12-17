@@ -1,0 +1,129 @@
+[
+ {
+  "name": "nothing playing",
+  "idle": false,
+  "sources": []
+ },
+ {
+  "name": "nothing playing, idle",
+  "idle": true,
+  "sources": []
+ },
+ {
+  "name": "a browser's child process plays",
+  "idle": true,
+  "sources": [
+   [
+    202,
+    "Chromium"
+   ]
+  ]
+ },
+ {
+  "name": "a hidden app by name",
+  "idle": false,
+  "sources": [
+   [
+    null,
+    "spotify"
+   ]
+  ]
+ },
+ {
+  "name": "the focused app plays, idle",
+  "idle": true,
+  "sources": [
+   [
+    null,
+    "Kitty"
+   ]
+  ]
+ },
+ {
+  "name": "no window for it",
+  "idle": false,
+  "sources": [
+   [
+    999,
+    "Rhythmbox"
+   ]
+  ]
+ },
+ {
+  "name": "no pid, no name",
+  "idle": false,
+  "sources": [
+   [
+    null,
+    null
+   ]
+  ]
+ },
+ {
+  "name": "a name two apps share",
+  "idle": true,
+  "sources": [
+   [
+    null,
+    "chrom"
+   ]
+  ]
+ },
+ {
+  "name": "focus on the playing window",
+  "idle": true,
+  "focus": 13,
+  "sources": []
+ },
+ {
+  "name": "several, hidden and visible",
+  "idle": false,
+  "sources": [
+   [
+    null,
+    "firefox"
+   ],
+   [
+    401,
+    "mpv"
+   ],
+   [
+    null,
+    "Rhythmbox"
+   ]
+  ]
+ },
+ {
+  "name": "nothing focused",
+  "idle": true,
+  "focus": 0,
+  "sources": [
+   [
+    null,
+    "Rhythmbox"
+   ]
+  ]
+ },
+ {
+  "name": "only a stream with no window",
+  "idle": true,
+  "no_inhibit": true,
+  "sources": [
+   [
+    999,
+    "Rhythmbox"
+   ]
+  ]
+ },
+ {
+  "name": "a hidden app alone",
+  "idle": false,
+  "no_inhibit": true,
+  "sources": [
+   [
+    null,
+    "spotify"
+   ]
+  ]
+ }
+]

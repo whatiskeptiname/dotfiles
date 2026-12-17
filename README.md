@@ -67,7 +67,6 @@ Sway + Waybar setup on Fedora (Wayland).
 | App | Purpose |
 |-----|---------|
 | `activitywatch` | Local time-tracking server + dashboard (`http://localhost:5600`) |
-| `python3-i3ipc` | Lets `aw-watcher-sway.py` read sway's window tree |
 
 ### Fonts
 - **CaskaydiaCove Nerd Font** — UI font (bar, borders, icons)
@@ -254,20 +253,19 @@ so the server lands at `~/.local/opt/activitywatch/aw-server-rust/aw-server-rust
 Only that server is used — the bundled `aw-qt` and its X11 watchers don't work on Wayland.
 
 ```bash
-sudo dnf install python3-i3ipc
 mkdir -p ~/.local/opt && unzip activitywatch-*-linux-x86_64.zip -d ~/.local/opt
 chmod +x ~/.local/opt/activitywatch/aw-server-rust/aw-server-rust
 
-mkdir -p ~/.config/activitywatch ~/.config/systemd/user
-ln -s ~/Documents/self/dotfiles/activitywatch/aw-watcher-sway.py              ~/.config/activitywatch/aw-watcher-sway.py
+mkdir -p ~/.config/systemd/user
 ln -s ~/Documents/self/dotfiles/activitywatch/systemd/aw-server.service       ~/.config/systemd/user/aw-server.service
 ln -s ~/Documents/self/dotfiles/activitywatch/systemd/aw-watcher-sway.service ~/.config/systemd/user/aw-watcher-sway.service
-chmod +x ~/Documents/self/dotfiles/activitywatch/aw-watcher-sway.py
 systemctl --user daemon-reload
 systemctl --user enable --now aw-server.service aw-watcher-sway.service
 ```
 
-Both units hang off `sway-session.target`, so they start and stop with sway.
+Both units hang off `sway-session.target`, so they start and stop with sway. The
+watcher is `desk aw-watcher`, built in step 1 and found through the bar's scripts
+folder (step 5).
 For per-website / per-video time, also install the **ActivityWatch Web Watcher**
 extension from the Chrome Web Store.
 
@@ -607,7 +605,7 @@ Lock screen (`sway/scripts/lock.sh`):
 - It opens at 348x511 (350x513 with the border); a size you drag it to
   stays, as sway applies the rule once per window
 
-### Usage Tracking (`activitywatch/aw-watcher-sway.py`)
+### Usage Tracking (`desk aw-watcher`, `rust/src/aw.rs`)
 Daily per-app time in the ActivityWatch dashboard (`http://localhost:5600`).
 Mainstream trackers (RescueTime, ActivityWatch's own watchers) count only the focused
 window and treat you as away after a few minutes without input — so a video you're

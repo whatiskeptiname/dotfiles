@@ -5,7 +5,8 @@ After=sway-session.target aw-server.service
 Wants=aw-server.service
 
 [Service]
-ExecStart=%h/.config/activitywatch/aw-watcher-sway.py
+# desk aw-watcher (rust/src/aw.rs), through the bar's scripts folder.
+ExecStart=%h/.config/waybar/scripts/desk aw-watcher
 # Exits if sway or aw-server goes away; systemd brings it back once they're up.
 Restart=always
 RestartSec=5
