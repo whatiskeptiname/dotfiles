@@ -1,4 +1,4 @@
-"""Shared by bar-menu.py and pomodoro-panel.py: keep a bar cell in its hover
+"""Used by pomodoro-panel.py (desk-ui menu has its own, rust/src/panel.rs): keep a bar cell in its hover
 look (lifted and lit, as in style.css) while the panel it opened is showing.
 
 The panels are layers covering the whole output, bar included, so waybar
@@ -60,7 +60,7 @@ def focused_output():
 # bar's edge grows to full size with a slight overshoot. Fully opaque all
 # along: SwayFX blurs behind whatever is drawn, so a fade would show the
 # blurred area before the panel. While the menu waits to learn where the
-# pointer is (bar-menu.py) it's a speck, so no blurred area shows then
+# pointer is (the menus) it's a speck, so no blurred area shows then
 # either (not invisible: GTK sends a window with nothing visible no
 # pointer events).
 POP_CSS = """

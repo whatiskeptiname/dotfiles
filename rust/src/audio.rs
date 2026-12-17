@@ -297,7 +297,7 @@ mod tests {
         std::fs::read_to_string(format!("{}/../{path}", env!("CARGO_MANIFEST_DIR"))).unwrap()
     }
 
-    /// The listing in bar-menu.py --list's format.
+    /// The listing desk menu --list prints.
     fn as_list(d: Direction, l: &Listing) -> Vec<String> {
         let mut out = vec![
             format!("{} level {}%", d.name(), l.level),

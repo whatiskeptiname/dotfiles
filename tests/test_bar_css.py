@@ -64,7 +64,7 @@ def test_theme_colors_against_dry_run(tmp_path):
 
 
 def test_controls_on_right_when_their_pill_is_on_the_right():
-    # bar-menu.py opens the sound/brightness menu under the controls pill.
+    # desk-ui menu opens the sound/brightness menu under the controls pill.
     config = {"modules-left": ["group/pill-ws", "group/pill-system"],
               "modules-right": ["group/pill-media", "group/pill-controls", "group/pill-tray"]}
     assert bar_css.controls_on_right(config) is True

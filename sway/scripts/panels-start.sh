@@ -7,13 +7,16 @@
 repo=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
 run=${XDG_RUNTIME_DIR:-/tmp}
 
-# pidfile name | what its command line holds | how to start it
-panels="bar-menu|desk-ui|$repo/rust/target/release/desk-ui menu --daemon
-pomodoro-panel|pomodoro-panel.py|$repo/waybar/scripts/pomodoro-panel.py --daemon"
+# pidfile name ; what its command line holds (a regex) ; how to start it.
+# The menu's also matches the old Python menu (bar-menu.py), left running
+# by a session started on another branch: it holds the menu's lock, so
+# desk-ui couldn't start while it runs.
+panels="bar-menu;desk-ui|bar-menu\.py;$repo/rust/target/release/desk-ui menu --daemon
+pomodoro-panel;pomodoro-panel\.py;$repo/waybar/scripts/pomodoro-panel.py --daemon"
 
-while IFS='|' read -r name holds start; do
+while IFS=';' read -r name holds start; do
     pid=$(cat "$run/waybar-$name.pid" 2>/dev/null)
-    if [[ -n $pid ]] && grep -qs "$holds" "/proc/$pid/cmdline"; then
+    if [[ -n $pid ]] && grep -qsaE "$holds" "/proc/$pid/cmdline"; then
         kill -TERM "$pid" 2>/dev/null
         for _ in {1..40}; do kill -0 "$pid" 2>/dev/null || break; sleep 0.05; done
     fi
