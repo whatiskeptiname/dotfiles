@@ -1,5 +1,5 @@
-"""The bar's panels (sound/mic/brightness menu, pomodoro) squeeze out of the
-bar: they start as a sliver at the bar's edge and grow to full size, fully
+"""The bar's panels (sound/mic/brightness menu, pomodoro, the notification
+centre) squeeze out of the bar: they start as a sliver at the bar's edge and grow to full size, fully
 opaque all along, so SwayFX's blur behind them never shows ahead of the
 panel. Replayed every time they appear. While the menu waits to learn
 where the pointer is, it's shrunk to a speck, so no blurred area shows.
@@ -45,3 +45,16 @@ def test_panels_use_it_each_time_they_show():
         src = (REPO / name).read_text()
         assert "POP_CSS" in src, f"{name} doesn't load the squeeze"
         assert re.search(r"replay_pop\([^)]*at_bottom", src), f"{name} doesn't replay it from the bar's edge"
+
+
+def test_notification_centre_squeezes_out_the_same_way():
+    # swaync's panel can't run code, so its stylesheet plays the same squeeze
+    # each time it's shown (GTK replays it whenever swaync shows the panel).
+    css = (REPO / "swaync/style.css").read_text()
+    assert keyframes(css, "squeeze-out") == keyframes(bar_css.POP_CSS, "squeeze-out"), \
+        "not the menus' squeeze"
+    m = re.search(r"^\.control-center \{([^}]*)\}", css, re.M)
+    assert m, "no .control-center rule"
+    ms = re.search(r"animation: squeeze-out (\d+)ms", m.group(1))
+    assert ms and 0 < int(ms.group(1)) <= 250, "the panel doesn't squeeze out"
+    assert "transform-origin: top" in m.group(1), "doesn't grow from the top, under the bar"
