@@ -66,7 +66,8 @@ The NVIDIA GPU was awake, so both GPU cells ran nvidia-smi (~20 ms).
   remove most of it.
 - Together the three would drop from 7.3 to 2.8 s a minute: the idle
   total measured on 2026-12-17 (8.5 s/min) would fall to about 4 s/min.
-  That's an estimate from these runs, not measured with the bar.
+  That's an estimate from these runs. Measured with the bar afterwards:
+  4.4 s/min (2026-12-17-rust-cells.md).
 - Everything else costs nothing between uses (mic.sh, battery-alert.sh,
   charger-sound.sh wait for events: 0.00–0.01 s/min) or 7–75 ms once per
   click, key press or login. In Rust those would save milliseconds per
