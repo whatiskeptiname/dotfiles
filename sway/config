@@ -256,8 +256,9 @@ bindsym $mod+o exec thunar
 
 # Display settings: arrange screens and set resolution, refresh rate, scale
 # and orientation (Win+P on Windows; also in the brightness menu)
-bindsym $mod+Shift+p exec $HOME/.config/sway/scripts/displays.py
-bindsym XF86Display exec $HOME/.config/sway/scripts/displays.py
+# (desk-ui displays: rust/src/bin/desk-ui/displays.rs, through the bar's scripts folder)
+bindsym $mod+Shift+p exec $HOME/.config/waybar/scripts/desk-ui displays
+bindsym XF86Display exec $HOME/.config/waybar/scripts/desk-ui displays
 # Sticky: it stays in view on every workspace, so a change waiting for
 # "Keep" can't be left behind out of sight
 for_window [app_id="dotfiles.Displays"] floating enable, sticky enable
@@ -293,7 +294,7 @@ exec $HOME/.config/sway/scripts/battery-alert.sh
 exec_always $HOME/.config/sway/scripts/panels-start.sh
 # Keeps "Show only on ..." as screens are plugged in or out and offers the
 # display settings when a new one is connected.
-exec $HOME/.config/sway/scripts/displays.py --watch
+exec $HOME/.config/waybar/scripts/desk displays --watch
 exec nm-applet --indicator  # wifi (tray)
 exec blueman-applet   # bluetooth (tray)
 

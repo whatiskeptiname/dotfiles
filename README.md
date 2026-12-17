@@ -18,8 +18,7 @@ Sway + Waybar setup on Fedora (Wayland).
 | `swayidle` | Idle management (auto-lock + display off) |
 | `rofi` | App launcher, window switcher, power menu |
 | `jq` | Parses `swaymsg`'s window tree for the window switcher (`Mod+Tab`); builds the JSON for the waybar script modules |
-| `gtk4-layer-shell` | The bar's panels (`desk-ui`: the volume, mic and brightness menus and the pomodoro panel), small GTK4 popups by the bar |
-| `python3-gobject` | Display settings (`sway/scripts/displays.py`), a GTK4 window |
+| `gtk4-layer-shell` | desk-ui's windows: the bar's menus and pomodoro panel (small popups by the bar), and Display settings |
 | `kitty` | Terminal emulator |
 | `starship` | Clean, minimal cross-shell prompt |
 
@@ -81,12 +80,14 @@ Sway + Waybar setup on Fedora (Wayland).
 sudo dnf install sway waybar swaylock swayidle rofi kitty thunar jq libnotify \
   wireplumber brightnessctl pulseaudio-utils pavucontrol grim slurp swappy \
   copyq network-manager-applet blueman playerctl \
-  pipewire-utils sound-theme-freedesktop python3-gobject gtk4-layer-shell \
+  pipewire-utils sound-theme-freedesktop gtk4-layer-shell \
   xdg-desktop-portal-wlr xdg-desktop-portal-gtk
 ```
 
-Build `desk`, the Rust program behind the bar's cells (`rust/`; the bar runs it
-through the `waybar/scripts/desk` link). Build again after changing `rust/`:
+Build `desk` and `desk-ui`, the Rust programs behind the bar's cells, its
+menus and panels, usage tracking and Display settings (`rust/`; the bar and
+sway run them through the `waybar/scripts/desk` and `desk-ui` links). Build
+again after changing `rust/`:
 ```bash
 sudo dnf install rust cargo gtk4-devel gtk4-layer-shell-devel pulseaudio-libs-devel
 cargo build --release --manifest-path rust/Cargo.toml
@@ -162,7 +163,6 @@ ln -s ~/Documents/self/dotfiles/sway/scripts/lock.sh             ~/.config/sway/
 ln -s ~/Documents/self/dotfiles/sway/scripts/powermenu.sh        ~/.config/sway/scripts/powermenu.sh
 ln -s ~/Documents/self/dotfiles/sway/scripts/notify-osd.sh       ~/.config/sway/scripts/notify-osd.sh
 ln -s ~/Documents/self/dotfiles/sway/scripts/window-switcher.sh  ~/.config/sway/scripts/window-switcher.sh
-ln -s ~/Documents/self/dotfiles/sway/scripts/displays.py         ~/.config/sway/scripts/displays.py
 ln -s ~/Documents/self/dotfiles/sway/scripts/tablet.sh           ~/.config/sway/scripts/tablet.sh
 ln -s ~/Documents/self/dotfiles/sway/scripts/panels-start.sh     ~/.config/sway/scripts/panels-start.sh
 ln -s ~/Documents/self/dotfiles/sway/scripts/brightness.sh       ~/.config/sway/scripts/brightness.sh
@@ -433,7 +433,7 @@ instead, without echo:
 - Meet and Teams suppress background noise on the mic, which can muffle
   music; their audio settings can turn that off
 
-### Display Settings (`sway/scripts/displays.py`)
+### Display Settings (`desk-ui displays`, `rust/src/bin/desk-ui/displays.rs`)
 
 A window for arranging screens, much like Windows' Settings > Display. Open it
 with `Mod+Shift+p`, from the button under the brightness slider (click the
@@ -471,7 +471,7 @@ monitor on the same HDMI port keeps its own. They go to
 `~/.config/sway/outputs`, which the sway config includes after its default
 output lines. Neither file is in the repo.
 
-Which screens are off is applied by `displays.py --watch` (started by sway),
+Which screens are off is applied by `desk displays --watch` (started by sway),
 not saved in sway's config. That way "Show only on the external screen"
 turns the laptop panel off only while that screen is plugged in. When you
 unplug it, the panel comes back on, so you're never left with no screen.

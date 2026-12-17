@@ -273,27 +273,6 @@ impl Server {
     }
 }
 
-// ── Sway's window tree ────────────────────────────────────────────────────
-
-/// Sway's IPC: "i3-ipc", the payload's length and the message type (native
-/// byte order), then the payload.
-fn sway_tree(sock: &mut std::os::unix::net::UnixStream) -> std::io::Result<Value> {
-    const GET_TREE: u32 = 4;
-    let mut head = Vec::from(*b"i3-ipc");
-    head.extend(0u32.to_ne_bytes());
-    head.extend(GET_TREE.to_ne_bytes());
-    sock.write_all(&head)?;
-    let mut reply = [0u8; 14];
-    sock.read_exact(&mut reply)?;
-    if &reply[..6] != b"i3-ipc" {
-        return Err(std::io::Error::other("not sway's IPC"));
-    }
-    let len = u32::from_ne_bytes(reply[6..10].try_into().unwrap()) as usize;
-    let mut payload = vec![0u8; len];
-    sock.read_exact(&mut payload)?;
-    serde_json::from_slice(&payload).map_err(std::io::Error::other)
-}
-
 // ── Input idle (ext-idle-notify, through a swayidle of our own) ───────────
 
 /// Runs a swayidle that only reports, and keeps `idle` up to date. When it
@@ -379,13 +358,12 @@ fn watch() -> Result<(), String> {
     server.ensure_bucket(&afk, "afkstatus", &host)?;
     server.ensure_bucket(&media, "app.media.playing", &host)?;
 
-    let path = std::env::var("SWAYSOCK").map_err(|_| "SWAYSOCK isn't set".to_string())?;
-    let mut sway = std::os::unix::net::UnixStream::connect(&path).map_err(|e| format!("{path}: {e}"))?;
+    let mut sway = crate::sway::Sway::connect().map_err(|e| format!("sway: {e}"))?;
     let idle = Arc::new(AtomicBool::new(false));
     watch_idle(idle.clone()).map_err(|e| format!("swayidle: {e}"))?;
     let mut last_media: Option<Instant> = None;
     loop {
-        let wins = windows(&sway_tree(&mut sway).map_err(|e| format!("sway: {e}"))?);
+        let wins = windows(&sway.tree().map_err(|e| format!("sway: {e}"))?);
         // Focused time.
         if let Some(data) = window_data(&wins) {
             server.heartbeat(&window, data, WINDOW_POLL + 1)?;

@@ -391,8 +391,7 @@ impl Menu {
         let m = self.clone();
         button.connect_clicked(move |_| {
             m.win().set_visible(false);
-            let displays = paths::repo().join("sway/scripts/displays.py");
-            run::detached(&[&displays.to_string_lossy()]);
+            run::detached(&[&paths::sibling("desk-ui").to_string_lossy(), "displays"]);
         });
         self.panel().append(&button);
     }

@@ -2,7 +2,9 @@
 //! cells don't load GTK.
 //!   desk-ui menu [--daemon|out|in|light]   the bar's audio and brightness menus
 //!   desk-ui pomodoro [--daemon|show]       the pomodoro panel (right-click the clock)
+//!   desk-ui displays                       display settings ($mod+Shift+p)
 
+mod displays;
 mod menu;
 mod pomodoro;
 mod ui;
@@ -10,7 +12,7 @@ mod ui;
 use menu::{Kind, Menu};
 use pomodoro::Pomodoro;
 
-const USAGE: &str = "usage: desk-ui menu [--daemon|out|in|light] | desk-ui pomodoro [--daemon|show]";
+const USAGE: &str = "usage: desk-ui menu [--daemon|out|in|light] | desk-ui pomodoro [--daemon|show] | desk-ui displays";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -18,6 +20,7 @@ fn main() {
     let code = match args.first().map(String::as_str) {
         Some("menu") => menu_main(arg),
         Some("pomodoro") => pomodoro_main(arg),
+        Some("displays") => displays::main(),
         _ => {
             eprintln!("{USAGE}");
             2
