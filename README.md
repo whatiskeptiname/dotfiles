@@ -2,7 +2,17 @@
 
 Sway + Waybar setup on Fedora (Wayland).
 
-![Sway Screenshot](./images/multi_window_sway.png)
+![The desktop: the bar, three terminals](./images/desktop.png)
+
+| | |
+|---|---|
+| ![Volume menu](./images/volume.png)<br>Volume menu: a click on the bar's speaker | ![Pomodoro panel](./images/pomodoro.png)<br>Pomodoro panel: a right-click on the clock |
+| ![Window switcher](./images/switcher.png)<br>Window switcher (`Mod+Tab`) | ![Notifications](./images/notifications.png)<br>Notifications (`Mod+n`) |
+
+<img src="./images/displays.png" alt="Display settings" width="420"><br>
+Display settings (`Mod+Shift+p`)
+
+`tests/readme-shots.sh` takes these again, in a hidden session with made-up data.
 
 
 ---
