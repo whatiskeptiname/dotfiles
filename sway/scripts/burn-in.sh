@@ -232,9 +232,8 @@ swaymsg "client.focused $CLICK #161226 #ececf4 $CLICK $CLICK"
 # desk cava ends cava and itself when the bar closes its pipe; cava is swept
 # too in case one is left. (cava-viz.sh is what older configs ran: the
 # first reload after the switch to desk cava ends it.)
-pkill -f cava-viz.sh
-pkill -x cava
-pkill -x waybar
+# This session's only: a hidden test session has a bar of its own.
+"$REPO/sway/scripts/stop-own.sh" cava-viz.sh cava waybar
 waybar -c "$WAYBAR_RUNTIME" -s "$WAYBAR_CSS_RUNTIME" &
 
 # ── 7. Notification daemon in this boot's colours ────────────────────────
