@@ -115,7 +115,7 @@ def check_pill_margin_follows_position(run):
 
 
 def check_click_jump_peaks_at_the_top(run):
-    m = re.search(r"@keyframes click-jump \{(.*?)\n\}", run.css, re.S)
+    m = re.search(r"@keyframes click-jump-a \{(.*?)\n\}", run.css, re.S)
     assert m, "no click-jump keyframes"
     # Somewhere in it (after the press, see check_click_is_noticeable).
     assert re.search(r"\d+%\s*\{\s*margin-top: 0;\s*margin-bottom: 8px;", m.group(1)), m.group(1)
@@ -313,7 +313,7 @@ def check_click_is_noticeable(run):
     # A left click on a cell (click.sh's click-jump) presses it into the bar,
     # below where it rests (4px/4px), and sends a ripple in the accent out
     # from its edge: a box-shadow ring, which takes no space.
-    m = re.search(r"@keyframes click-jump \{(.*?)\n\}", run.css, re.S)
+    m = re.search(r"@keyframes click-jump-a \{(.*?)\n\}", run.css, re.S)
     assert m, "no click-jump animation"
     body = m.group(1)
     tops = [int(n) for n in re.findall(r"margin-top: (\d+)px", body)]
