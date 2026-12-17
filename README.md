@@ -348,8 +348,10 @@ Runs on every sway start/reload and randomizes:
   bar's CSS keeps them invisible another 0.5 s and fades them in
   (`tests/tooltip-delay-check.sh`).
 
-### Clock & Pomodoro (waybar, center — `waybar/scripts/pomodoro.sh`)
-One cell is both the clock and a pomodoro timer.
+### Clock & Pomodoro (waybar, center — `desk pomodoro status`, `waybar/scripts/pomodoro.sh`)
+One cell is both the clock and a pomodoro timer. The bar runs `desk pomodoro status` each
+second (4 ms a run; the bash `pomodoro.sh status` took ~16 ms); the clicks and the panel use
+`pomodoro.sh`, which keeps the timer's state
 - **Hover** — the month calendar, today underlined
 - **Left-click** — toggles the full date (`Thu, 2026-11-26 · 17∶47∶22`). While a
   pomodoro runs, it swaps the countdown for the full date and time instead
@@ -370,15 +372,16 @@ One cell is both the clock and a pomodoro timer.
 - The timer keeps its state in `$XDG_RUNTIME_DIR`, so it survives the waybar
   restarts `burn-in.sh` does on every sway reload
 
-### CPU & GPU Cells (`desk cpu`, `waybar/scripts/gpu.sh`)
+### CPU & GPU Cells (`desk cpu`, `desk gpu`)
 - **CPU** — usage and temperature in one cell (`12% 45°C`), like the GPU cell
   (`usage% VRAM temp`). The temperature is the CPU's own sensor (k10temp Tctl);
   the cell turns red at 80 °C. Hover: total usage, average clock, fans, per-core usage.
   `desk cpu` runs as long as the bar does and updates the cell each second, so
   waybar doesn't start a script every second
-- **GPU** — click cycles which GPU the cell shows (at once, from the last stats; fresh ones follow within 2 s); hover lists every GPU
+- **GPU** — click cycles which GPU the cell shows (at once, from the last stats; fresh ones follow within 2 s); hover lists every GPU.
+  `desk gpu` runs every 2 s; it never wakes a sleeping GPU, and only asks `nvidia-smi` while the NVIDIA one is awake
 - **Fans** — both tooltips end with `Fans: X · Y RPM` (or `Fans: off`), from
-  `waybar/scripts/fans.sh`. It reads the `lenovo_wmi_other` hwmon sensor; `yogafan`
+  `rust/src/sensors.rs`. It reads the `lenovo_wmi_other` hwmon sensor; `yogafan`
   also exists on this Legion but always reads 0. The firmware runs both fans as a
   pair over shared heat pipes (a CPU-only or GPU-only load raises both alike), so
   neither is a CPU or GPU fan and both tooltips show both
@@ -552,7 +555,7 @@ scrolls; it follows `playerctld` (the player you used last), like `playerctl`:
 - **Prev / next** — dedicated buttons (`desk media previous`/`next`)
 - **Now playing** — scrolling marquee (artist - title, or just the title when there's no artist), icon swaps play/pause with real status. The cell is a fixed 14 character slots wide (monospace, padded), so it never changes width with the title; wider scripts (CJK, emoji) are cut with an ellipsis
 - **Click the track name** — toggles play/pause (`desk media play-pause`)
-- **Cava spectrum visualizer** — 8-bar rainbow histogram driven by real audio (`waybar/scripts/cava-viz.sh`, config in `cava/`)
+- **Cava spectrum visualizer** — 8-bar rainbow histogram driven by real audio (`desk cava`, config in `cava/`)
 - Always the module closest to the clock, whichever physical side it lands on (see OLED Burn-in Prevention above)
 
 ### Notifications

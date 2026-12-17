@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # Pomodoro timer that doubles as the bar's clock (custom/pomodoro).
+# The bar's update each second is desk pomodoro status (rust/src/clock.rs),
+# which reads and advances the same state; `status` here is what
+# tests/rust-cells-check.sh compares it with.
 #
 #   idle     shows the clock; left-click toggles the long date (as the
 #            built-in clock did)

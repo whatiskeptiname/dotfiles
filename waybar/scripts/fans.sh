@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Prints the fan line shared by the CPU and GPU tooltips (desk cpu, gpu.sh),
+# Prints the fan line shared by the CPU and GPU tooltips (gpu.sh;
+# desk cpu and desk gpu have their own, rust/src/sensors.rs),
 # e.g. "Fans: 2300 · 2200 RPM" or "Fans: off". Prints nothing without a sensor.
 #
 # Source: the lenovo_wmi_other hwmon sensor (yogafan also exists here but

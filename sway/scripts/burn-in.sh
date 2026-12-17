@@ -228,9 +228,10 @@ swaymsg "client.focused $CLICK #161226 #ececf4 $CLICK $CLICK"
 "$REPO/sway/scripts/fx.sh" "$POSITION"   # shadows fall away from the bar
 
 # ── 6. Restart waybar ────────────────────────────────────────────────────
-# custom/cava is a continuous self-looping module (cava-viz.sh piping cava);
-# killing waybar alone orphans that whole child tree, so it has to be swept
-# separately or it leaks one more pair of processes on every reload.
+# custom/cava runs for as long as the bar does (desk cava, reading cava).
+# desk cava ends cava and itself when the bar closes its pipe; cava is swept
+# too in case one is left. (cava-viz.sh is what older configs ran: the
+# first reload after the switch to desk cava ends it.)
 pkill -f cava-viz.sh
 pkill -x cava
 pkill -x waybar

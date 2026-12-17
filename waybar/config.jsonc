@@ -80,7 +80,7 @@
     },
 
     "custom/cava": {
-        "exec": "~/.config/waybar/scripts/cava-viz.sh",
+        "exec": "~/.config/waybar/scripts/desk cava",
         "format": "{}",
         "hide-empty-text": true,
         "restart-interval": 5,
@@ -94,7 +94,7 @@
     // is always the calendar. The '∶' argument is
     // the clock separator burn-in.sh rotates.
     "custom/pomodoro": {
-        "exec": "~/.config/waybar/scripts/pomodoro.sh status '∶'",
+        "exec": "~/.config/waybar/scripts/desk pomodoro status '∶'",
         "return-type": "json",
         "format": "{}",
         "interval": 1,
@@ -120,8 +120,8 @@
     },
 
     "custom/gpu": {
-        "exec": "~/.config/waybar/scripts/gpu.sh",
-        "on-click": "~/.config/waybar/scripts/click.sh custom-gpu ~/.config/waybar/scripts/gpu.sh next",
+        "exec": "~/.config/waybar/scripts/desk gpu",
+        "on-click": "~/.config/waybar/scripts/click.sh custom-gpu ~/.config/waybar/scripts/desk gpu next",
         "signal": 8,
         "return-type": "json",
         "format": "<span color='@LOOK2@'>{icon}</span> {text}",
