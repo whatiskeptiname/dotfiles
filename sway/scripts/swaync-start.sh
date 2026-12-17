@@ -11,5 +11,9 @@ owned=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/free
 if [[ $owned == "(true,)" ]]; then
     swaync-client --reload-css > /dev/null 2>&1
 else
+    # Off the NVIDIA card: ~100 MB less memory (swaync/systemd/no-nvidia.conf
+    # does this when systemd starts it).
+    amd=/usr/share/vulkan/icd.d/radeon_icd.x86_64.json
+    [[ -f $amd ]] && export VK_DRIVER_FILES=$amd
     setsid -f swaync > /dev/null 2>&1
 fi
