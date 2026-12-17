@@ -7,13 +7,11 @@ Run: uv run --with pytest pytest tests/test_panel_animation.py
 """
 
 import re
-import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO / "waybar/scripts"))
-
-import bar_css  # noqa: E402
+# The squeeze, as desk-ui loads it (POP_CSS in rust/src/panel.rs).
+POP_CSS = re.search(r'pub const POP_CSS: &str = "(.*?)";', (REPO / "rust/src/panel.rs").read_text(), re.S).group(1)
 
 
 def keyframes(css, name):
@@ -23,7 +21,7 @@ def keyframes(css, name):
 
 
 def test_squeezes_out_of_the_bar_edge():
-    css = bar_css.POP_CSS
+    css = POP_CSS
     body = keyframes(css, "squeeze-out")
     assert "opacity" not in body, "a fade shows the blur behind the panel before the panel"
     first = re.search(r"from \{ transform: scale\(([\d.]+), ([\d.]+)\)", body)
@@ -36,14 +34,16 @@ def test_squeezes_out_of_the_bar_edge():
 
 
 def test_placing_is_a_speck():
-    m = re.search(r"\.panel\.placing \{([^}]*)\}", bar_css.POP_CSS)
+    m = re.search(r"\.panel\.placing \{([^}]*)\}", POP_CSS)
     assert m and re.search(r"transform: scale\(0\.0\d+\)", m.group(1)), "the menu shows while placing"
 
 
 def test_panels_use_it_each_time_they_show():
-    for name in ("rust/src/bin/desk-ui/menu.rs", "waybar/scripts/pomodoro-panel.py"):
+    ui = (REPO / "rust/src/bin/desk-ui/ui.rs").read_text()
+    assert re.search(r"fn stylesheet\(.*?panel::POP_CSS", ui, re.S), "ui::stylesheet doesn't add the squeeze"
+    for name in ("rust/src/bin/desk-ui/menu.rs", "rust/src/bin/desk-ui/pomodoro.rs"):
         src = (REPO / name).read_text()
-        assert "POP_CSS" in src, f"{name} doesn't load the squeeze"
+        assert "ui::stylesheet(CSS" in src, f"{name} doesn't load the squeeze"
         assert re.search(r"replay_pop\([^)]*at_bottom", src), f"{name} doesn't replay it from the bar's edge"
 
 
@@ -51,7 +51,7 @@ def test_notification_centre_squeezes_out_the_same_way():
     # swaync's panel can't run code, so its stylesheet plays the same squeeze
     # each time it's shown (GTK replays it whenever swaync shows the panel).
     css = (REPO / "swaync/style.css").read_text()
-    assert keyframes(css, "squeeze-out") == keyframes(bar_css.POP_CSS, "squeeze-out"), \
+    assert keyframes(css, "squeeze-out") == keyframes(POP_CSS, "squeeze-out"), \
         "not the menus' squeeze"
     m = re.search(r"^\.control-center \{([^}]*)\}", css, re.M)
     assert m, "no .control-center rule"

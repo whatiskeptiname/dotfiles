@@ -14,6 +14,7 @@ pub mod media;
 pub mod menu;
 pub mod panel;
 pub mod paths;
+pub mod pomodoro;
 pub mod run;
 pub mod sensors;
 pub mod theme;

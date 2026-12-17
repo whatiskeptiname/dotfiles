@@ -25,6 +25,7 @@
 
 use desk::audio::{self, Direction};
 use desk::{backlight, barconf, levels, panel, paths, run};
+use crate::ui::{self, replay_pop};
 use gtk::prelude::*;
 use gtk::{gdk, glib, pango};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
@@ -113,34 +114,12 @@ scale slider { min-width: 16px; min-height: 16px; margin: -6px; border-radius: 8
 separator { background: rgba(255, 255, 255, 0.08); margin: 4px 0; }
 ";
 
-/// The stylesheet with the bar's palette (waybar/colors) and this boot's
-/// accent (the colour for things you click) filled in.
+/// The stylesheet with the bar's palette and this boot's accent (the
+/// colour for things you click) filled in.
 fn stylesheet() -> String {
-    let mut colors: Vec<(String, String)> = [("fg", "#acb0d0"), ("bg", "rgba(8, 8, 11, 0.95)"),
-        ("inactive", "#787c99"), ("blue", "#7aa2f7")].iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
-    let file = paths::repo().join("waybar/colors/colors.dark.css");
-    let re = regex::Regex::new(r"@define-color\s+([\w-]+)\s+([^;@]+);").unwrap();
-    for c in re.captures_iter(&std::fs::read_to_string(file).unwrap_or_default()) {
-        colors.retain(|(k, _)| k != &c[1]);
-        colors.push((c[1].to_string(), c[2].trim().to_string()));
-    }
+    let mut colors = ui::palette();
     colors.push(("accent".into(), panel::theme().click));
-    let mut css = CSS.to_string();
-    for (name, value) in colors {
-        css = css.replace(&format!("{{{name}}}"), &value);
-    }
-    css + panel::POP_CSS
-}
-
-/// Plays the squeeze again as the panel shows, out of the bar's edge. GTK
-/// starts a CSS animation when its class appears, so the class comes off
-/// and goes back on the next turn of the main loop.
-pub fn replay_pop(widget: &gtk::Box, at_bottom: bool) {
-    widget.remove_css_class("pop");
-    widget.remove_css_class(if at_bottom { "from-top" } else { "from-bottom" });
-    widget.add_css_class(if at_bottom { "from-bottom" } else { "from-top" });
-    let w = widget.clone();
-    glib::idle_add_local_once(move || w.add_css_class("pop"));
+    ui::stylesheet(CSS, &colors)
 }
 
 /// The level row: icon, slider and "N%".

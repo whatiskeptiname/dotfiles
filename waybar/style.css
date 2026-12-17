@@ -216,10 +216,10 @@
    margin (rest 4px/4px). Hover: it lifts 2px with an elastic overshoot and
    gets the highlight. Click: it jumps to the top, bounces and lands back in
    the lifted spot, with a flash and a ripple. Waybar's cells have no
-   pressed state, so
-   scripts/click.sh (which runs their click actions) adds a rule playing
-   click-jump for a moment; scripts/bar_css.py holds a cell in the hover
-   spot while its panel is open (keep its numbers in step with these). */
+   pressed state, so scripts/click.sh (which runs their click actions) adds
+   a rule playing click-jump for a moment. desk-ui's panels hold a cell in
+   the hover spot while open (hold_rule in rust/src/panel.rs: keep its
+   numbers in step with these). */
 /* Each scroll step on a cell (volume, mic, brightness, pomodoro) pulses it
    once in size: a 4px rim swells and fades, so the cell seems to grow
    without moving its neighbours (a box-shadow takes no space). Two

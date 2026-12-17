@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-FILES = ["rust/src/bin/desk-ui/menu.rs", "waybar/scripts/pomodoro-panel.py",
+FILES = ["rust/src/bin/desk-ui/menu.rs", "rust/src/bin/desk-ui/pomodoro.rs",
          "swaync/style.css", "swayosd/style.css"]
 REACH = 5  # px: how far a shadow may reach past its box (offset + blur)
 

@@ -9,7 +9,7 @@
 #
 # Clicks (wired in waybar/config.jsonc):
 #   left    toggle the full date (running: in place of the countdown)
-#   right   open the panel (pomodoro-panel.py, via `panel`): start, controls, settings
+#   right   open the panel (desk-ui pomodoro, via `panel`): start, controls, settings
 #   middle  pause / resume (does nothing while idle; start from the panel)
 #   scroll  add / remove a minute on the current phase
 #
@@ -35,10 +35,11 @@ state="$dir/waybar-pomodoro"
 # it with --daemon), so this only signals it; it starts it if it isn't running.
 if [ "$1" = panel ]; then
     pid=$(cat "$dir/waybar-pomodoro-panel.pid" 2>/dev/null)
-    if [ -n "$pid" ] && grep -qs pomodoro-panel "/proc/$pid/cmdline"; then
+    if [ -n "$pid" ] && grep -qsa 'desk-ui.pomodoro' "/proc/$pid/cmdline"; then
         kill -USR1 "$pid" && exit 0
     fi
-    setsid -f "$(dirname "$(readlink -f "$0")")/pomodoro-panel.py" >/dev/null 2>&1
+    repo=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
+    setsid -f "$repo/rust/target/release/desk-ui" pomodoro show >/dev/null 2>&1
     exit 0
 fi
 SOUNDS=/usr/share/sounds/freedesktop/stereo

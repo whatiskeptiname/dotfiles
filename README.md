@@ -18,7 +18,8 @@ Sway + Waybar setup on Fedora (Wayland).
 | `swayidle` | Idle management (auto-lock + display off) |
 | `rofi` | App launcher, window switcher, power menu |
 | `jq` | Parses `swaymsg`'s window tree for the window switcher (`Mod+Tab`); builds the JSON for the waybar script modules |
-| `python3-gobject` + `gtk4-layer-shell` | The pomodoro panel (`waybar/scripts/pomodoro-panel.py`), a small GTK4 popup by the bar |
+| `gtk4-layer-shell` | The bar's panels (`desk-ui`: the volume, mic and brightness menus and the pomodoro panel), small GTK4 popups by the bar |
+| `python3-gobject` | Display settings (`sway/scripts/displays.py`), a GTK4 window |
 | `kitty` | Terminal emulator |
 | `starship` | Clean, minimal cross-shell prompt |
 
@@ -354,8 +355,8 @@ One cell is both the clock and a pomodoro timer.
 - **Hover** — the month calendar, today underlined
 - **Left-click** — toggles the full date (`Thu, 2026-11-26 · 17∶47∶22`). While a
   pomodoro runs, it swaps the countdown for the full date and time instead
-- **Right-click** — opens the pomodoro panel (`pomodoro-panel.py`, a GTK4
-  layer-shell popup next to the bar): start / pause / resume, skip, reset, and the
+- **Right-click** — opens the pomodoro panel (`desk-ui pomodoro`,
+  `rust/src/bin/desk-ui/pomodoro.rs`, a GTK4 layer-shell popup next to the bar): start / pause / resume, skip, reset, and the
   settings: work, short break and long break length, long break every N sessions,
   sound, and whether work starts by itself after a break. Settings are saved to
   `~/.config/waybar-pomodoro.conf` (outside the repo). It closes on Escape, a click

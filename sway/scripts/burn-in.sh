@@ -191,14 +191,14 @@ sed \
 # for their shadow), so their margin flips with the bar's edge.
 if [[ $POSITION == top ]]; then PILL_MARGIN="8px 0 4px 0"; else PILL_MARGIN="4px 0 8px 0"; fi
 {
-  # Panels (bar_css.theme_colors), the launcher and notifications read
+  # Panels (desk::panel::theme_colors), the launcher and notifications read
   # these two lines too; keep their format.
   echo "@define-color look $LOOK;"
   echo "@define-color click $CLICK;"
   cat "$COLORS_FILE"
   grep -v '@import' "$WAYBAR_CSS_TEMPLATE"
   echo "#pill-ws, #pill-system, #pill-clock, #pill-media, #pill-controls, #pill-tray { margin: $PILL_MARGIN; }"
-  # desk-ui menu and pomodoro-panel.py read the clock colour from this line.
+  # desk-ui's panels (desk::panel::theme_colors) read the clock colour here.
   echo "#custom-pomodoro { color: $ACCENT; }"
   echo "#custom-notification { color: ${CONTROL_CELLS[3]}; }"
 } > "$WAYBAR_CSS_RUNTIME"

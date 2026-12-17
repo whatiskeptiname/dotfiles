@@ -1,90 +1,55 @@
 //! desk-ui: the desktop's GTK windows. Kept apart from desk so the bar's
 //! cells don't load GTK.
 //!   desk-ui menu [--daemon|out|in|light]   the bar's audio and brightness menus
+//!   desk-ui pomodoro [--daemon|show]       the pomodoro panel (right-click the clock)
 
 mod menu;
+mod pomodoro;
+mod ui;
 
-use desk::{panel, paths};
-use gtk::glib;
-use gtk::prelude::*;
 use menu::{Kind, Menu};
-use std::cell::{Cell, RefCell};
-use std::fs::File;
-use std::rc::Rc;
+use pomodoro::Pomodoro;
 
-const SIGNALS: [(Kind, i32); 3] = [(Kind::Out, libc::SIGUSR1), (Kind::In, libc::SIGUSR2), (Kind::Light, libc::SIGWINCH)];
+const USAGE: &str = "usage: desk-ui menu [--daemon|out|in|light] | desk-ui pomodoro [--daemon|show]";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let arg = args.get(1).map_or("--daemon", String::as_str);
     let code = match args.first().map(String::as_str) {
-        Some("menu") => menu_main(args.get(1).map_or("--daemon", String::as_str)),
+        Some("menu") => menu_main(arg),
+        Some("pomodoro") => pomodoro_main(arg),
         _ => {
-            eprintln!("usage: desk-ui menu [--daemon|out|in|light]");
+            eprintln!("{USAGE}");
             2
         }
     };
     std::process::exit(code);
 }
 
-/// The menu's process: one copy only, kept running, hidden, so a click
-/// shows it at once (desk menu sends the signals).
+/// The menu's process. desk menu sends SIGUSR1 for the output menu, SIGUSR2
+/// for the mic menu, SIGWINCH for brightness.
 fn menu_main(arg: &str) -> i32 {
+    const KINDS: [Kind; 3] = [Kind::Out, Kind::In, Kind::Light];
     let first = Kind::parse(arg);
     if first.is_none() && arg != "--daemon" {
-        eprintln!("usage: desk-ui menu [--daemon|out|in|light]");
+        eprintln!("{USAGE}");
         return 2;
     }
-    // One copy only. If another holds the lock it's running or starting:
-    // desk menu signals it, so nothing to do here.
-    let Ok(lock) = File::create(paths::runtime().join("waybar-bar-menu.lock")) else { return 1 };
-    if lock.try_lock().is_err() {
-        return 0;
-    }
-    if std::env::var_os("GSK_RENDERER").is_none() {
-        // SAFETY: nothing else runs yet (no threads).
-        unsafe { std::env::set_var("GSK_RENDERER", "cairo") };
-    }
+    let first = first.and_then(|k| KINDS.iter().position(|&x| x == k));
+    ui::serve("bar-menu", first, &[libc::SIGUSR1, libc::SIGUSR2, libc::SIGWINCH],
+              Menu::new, |m, i| m.toggle(KINDS[i]))
+}
 
-    // The signal handlers come first: a click while this starts (SIGUSR1's
-    // default is to kill) is remembered and shown once the window exists.
-    let context = glib::MainContext::default();
-    let _owner = context.acquire().expect("the main context");
-    let menu: Rc<RefCell<Option<Rc<Menu>>>> = Rc::default();
-    let pending: Rc<Cell<Option<Kind>>> = Rc::new(Cell::new(first));
-    for (kind, signal) in SIGNALS {
-        let (menu, pending) = (menu.clone(), pending.clone());
-        glib_unix::unix_signal_add_local(signal, move || {
-            match menu.borrow().as_ref() {
-                Some(m) => m.toggle(kind),
-                None => pending.set(Some(kind)),
-            }
-            glib::ControlFlow::Continue
-        });
-    }
-
-    let app = gtk::Application::builder().build();
-    let a = app.clone();
-    glib_unix::unix_signal_add_local(libc::SIGTERM, move || {
-        a.quit();
-        glib::ControlFlow::Break
-    });
-    let pidfile = paths::runtime().join("waybar-bar-menu.pid");
-    let pid = std::process::id().to_string();
-    let (m, p, file, me) = (menu.clone(), pending.clone(), pidfile.clone(), pid.clone());
-    app.connect_activate(move |app| {
-        std::mem::forget(app.hold()); // stay running while hidden
-        let made = Menu::new(app);
-        *m.borrow_mut() = Some(made.clone());
-        let _ = std::fs::write(&file, &me); // now clicks can reach us
-        if let Some(kind) = p.take() {
-            made.show(kind);
+/// The pomodoro panel's process: pomodoro.sh panel sends SIGUSR1, or
+/// starts it with `show` if it isn't running.
+fn pomodoro_main(arg: &str) -> i32 {
+    let first = match arg {
+        "--daemon" => None,
+        "show" => Some(0),
+        _ => {
+            eprintln!("{USAGE}");
+            return 2;
         }
-    });
-    app.run_with_args::<&str>(&[]);
-    panel::hold_lifted(None, "bar-menu");
-    if std::fs::read_to_string(&pidfile).is_ok_and(|p| p == pid) {
-        let _ = std::fs::remove_file(&pidfile);
-    }
-    drop(lock);
-    0
+    };
+    ui::serve("pomodoro-panel", first, &[libc::SIGUSR1], Pomodoro::new, |p, _| p.toggle())
 }
