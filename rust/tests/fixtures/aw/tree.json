@@ -1,0 +1,575 @@
+{
+ "id": 1,
+ "type": "root",
+ "name": "root",
+ "nodes": [
+  {
+   "id": 2,
+   "type": "output",
+   "name": "__i3",
+   "nodes": [
+    {
+     "id": 3,
+     "type": "workspace",
+     "name": "__i3_scratch",
+     "nodes": [],
+     "floating_nodes": [
+      {
+       "id": 15,
+       "type": "floating_con",
+       "pid": 600,
+       "name": "Volume",
+       "app_id": "pavucontrol",
+       "focused": false,
+       "visible": false,
+       "inhibit_idle": false,
+       "nodes": [],
+       "floating_nodes": [],
+       "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "window_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "deco_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "geometry": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       }
+      }
+     ],
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "window_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "deco_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "geometry": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     }
+    }
+   ],
+   "floating_nodes": [],
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 100
+   },
+   "window_rect": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 100
+   },
+   "deco_rect": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 100
+   },
+   "geometry": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 100
+   }
+  },
+  {
+   "id": 4,
+   "type": "output",
+   "name": "eDP-1",
+   "nodes": [
+    {
+     "id": 5,
+     "type": "workspace",
+     "name": "1",
+     "nodes": [
+      {
+       "id": 10,
+       "type": "con",
+       "pid": 100,
+       "name": "~/src ◐ claude ◓",
+       "app_id": "kitty",
+       "focused": true,
+       "visible": true,
+       "inhibit_idle": false,
+       "nodes": [],
+       "floating_nodes": [],
+       "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "window_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "deco_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "geometry": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       }
+      },
+      {
+       "id": 11,
+       "type": "con",
+       "pid": 200,
+       "name": "Video - Chrome",
+       "app_id": "google-chrome",
+       "focused": false,
+       "visible": true,
+       "inhibit_idle": false,
+       "nodes": [],
+       "floating_nodes": [],
+       "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "window_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "deco_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "geometry": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       }
+      },
+      {
+       "id": 30,
+       "type": "con",
+       "name": null,
+       "nodes": [
+        {
+         "id": 16,
+         "type": "con",
+         "pid": 700,
+         "name": "Tab",
+         "app_id": "Chromium",
+         "focused": false,
+         "visible": true,
+         "inhibit_idle": false,
+         "nodes": [],
+         "floating_nodes": [],
+         "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 100
+         },
+         "window_rect": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 100
+         },
+         "deco_rect": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 100
+         },
+         "geometry": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 100
+         }
+        }
+       ],
+       "floating_nodes": [],
+       "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "window_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "deco_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "geometry": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       }
+      }
+     ],
+     "floating_nodes": [],
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "window_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "deco_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "geometry": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     }
+    },
+    {
+     "id": 6,
+     "type": "workspace",
+     "name": "2",
+     "nodes": [
+      {
+       "id": 12,
+       "type": "con",
+       "pid": 300,
+       "name": "Song",
+       "app_id": null,
+       "focused": false,
+       "visible": false,
+       "inhibit_idle": false,
+       "nodes": [],
+       "floating_nodes": [],
+       "window_properties": {
+        "class": "Spotify"
+       },
+       "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "window_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "deco_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "geometry": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       }
+      }
+     ],
+     "floating_nodes": [],
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "window_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "deco_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "geometry": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     }
+    }
+   ],
+   "floating_nodes": [],
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 100
+   },
+   "window_rect": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 100
+   },
+   "deco_rect": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 100
+   },
+   "geometry": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 100
+   }
+  },
+  {
+   "id": 7,
+   "type": "output",
+   "name": "HEADLESS-1",
+   "nodes": [
+    {
+     "id": 8,
+     "type": "workspace",
+     "name": "6",
+     "nodes": [],
+     "floating_nodes": [
+      {
+       "id": 13,
+       "type": "floating_con",
+       "pid": 400,
+       "name": "movie.mkv",
+       "app_id": "mpv",
+       "focused": false,
+       "visible": true,
+       "inhibit_idle": true,
+       "nodes": [],
+       "floating_nodes": [],
+       "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "window_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "deco_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "geometry": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       }
+      }
+     ],
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "window_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "deco_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "geometry": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     }
+    },
+    {
+     "id": 9,
+     "type": "workspace",
+     "name": "7",
+     "nodes": [
+      {
+       "id": 14,
+       "type": "con",
+       "pid": 500,
+       "name": "Docs",
+       "app_id": "firefox",
+       "focused": false,
+       "visible": false,
+       "inhibit_idle": false,
+       "nodes": [],
+       "floating_nodes": [],
+       "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "window_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "deco_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       },
+       "geometry": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+       }
+      }
+     ],
+     "floating_nodes": [],
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "window_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "deco_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     },
+     "geometry": {
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 100
+     }
+    }
+   ],
+   "floating_nodes": [],
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 100
+   },
+   "window_rect": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 100
+   },
+   "deco_rect": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 100
+   },
+   "geometry": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 100
+   }
+  }
+ ],
+ "floating_nodes": [],
+ "rect": {
+  "x": 0,
+  "y": 0,
+  "width": 100,
+  "height": 100
+ },
+ "window_rect": {
+  "x": 0,
+  "y": 0,
+  "width": 100,
+  "height": 100
+ },
+ "deco_rect": {
+  "x": 0,
+  "y": 0,
+  "width": 100,
+  "height": 100
+ },
+ "geometry": {
+  "x": 0,
+  "y": 0,
+  "width": 100,
+  "height": 100
+ }
+}

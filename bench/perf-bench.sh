@@ -20,9 +20,12 @@
 #   clicks   20 clicks on the volume cell, one a second (the ref's click.sh
 #            with a do-nothing action), minus 20 s idle: CPU per click
 #   scrolls  30 scroll steps in 3 s, minus 5 s idle: CPU per step
+# A run in which the bar wasn't there from start to end is thrown away and
+# done again (3 tries, then the benchmark stops).
 # What it can't see: the graphics card's share of the effects (blur, mostly).
 #
-# Each ref is unpacked with git archive (no checkout). Its bar is built by
+# Each ref is unpacked with git archive (no checkout); refs with the Rust
+# program (rust/) get it built there (cargo). Its bar is built by
 # tests/dry-run.sh if it has one; older refs (before the dry run existed)
 # get a copy of their burn-in.sh with every live side effect removed
 # (wallpaper, border colours, restarting the bar, ~/.cache): the script
@@ -61,6 +64,9 @@ build() {  # $1 ref, $2 dir → $2/src (the ref's files), $2/rt (its bar), $2/cl
     local ref=$1 d=$2
     mkdir -p "$d/src" "$d/rt"
     git -C "$repo" archive "$ref" | tar -x -C "$d/src" || return 1
+    if [[ -f $d/src/rust/Cargo.toml ]]; then   # the desk program: built, not in git
+        cargo build -q --release --manifest-path "$d/src/rust/Cargo.toml" || return 1
+    fi
     if [[ -x $d/src/tests/dry-run.sh ]]; then
         BURN_IN_POSITION=top "$d/src/tests/dry-run.sh" "$d/rt" > /dev/null || return 1
     else
@@ -89,9 +95,22 @@ session() {  # $1 dir, $2 fx (0/1), $3 snippet run after the warm-up (measures)
         $( [[ $2 == 1 ]] && echo "bash '$d/src/sway/scripts/fx.sh' top > /dev/null 2>&1" )
         swaync > /dev/null 2>&1 &
         python3 '$work/win.py' > /dev/null 2>&1 &
-        waybar -c '$d/rt/waybar-runtime.jsonc' -s '$d/live.css' > /dev/null 2>&1 &
+        waybar -c '$d/rt/waybar-runtime.jsonc' -s '$d/live.css' > '$d/waybar.log' 2>&1 &
         sleep 8
         $3" "$repo/tests/nested-shot.sh" "$d/end.png" true > /dev/null 2>&1
+}
+
+measured() {  # $1 dir, $2 fx, $3 snippet, $4... the results it must write
+    local d=$1 fx=$2 snippet=$3 try f ok; shift 3
+    for try in 1 2 3; do
+        rm -f "$@"
+        session "$d" "$fx" "$snippet"
+        ok=1; for f in "$@"; do [[ -s $f ]] || ok=; done
+        [[ -n $ok ]] && return
+        echo "   try $try: the bar wasn't there the whole time; its last lines:" >&2
+        tail -n 5 "$d/waybar.log" | sed 's/^/     /' >&2
+    done
+    echo "FAIL: no complete run in 3 tries" >&2; exit 1
 }
 
 m="python3 '$here/measure.py'"
@@ -103,19 +122,19 @@ for ref in "${refs[@]}"; do
     fx=0; [[ -f $d/src/sway/scripts/fx.sh ]] && fx=1
     for i in $(seq "$runs"); do
         echo "   run $i/$runs: idle" >&2
-        session "$d" 0 "$m '$d/idle-$i.json' $secs"
+        measured "$d" 0 "$m '$d/idle-$i.json' $secs" "$d/idle-$i.json"
         if (( fx )); then
             echo "   run $i/$runs: idle with effects" >&2
-            session "$d" 1 "$m '$d/idlefx-$i.json' $secs"
+            measured "$d" 1 "$m '$d/idlefx-$i.json' $secs" "$d/idlefx-$i.json"
         fi
         echo "   run $i/$runs: clicks, scrolls" >&2
-        session "$d" 0 "
+        measured "$d" 0 "
             $m '$d/cidle-$i.json' 20
             ( for k in \$(seq 20); do bash '$d/click.sh' pulseaudio true & sleep 1; done ) &
             $m '$d/clicks-$i.json' 20; sleep 1
             $m '$d/sidle-$i.json' 5
             ( for k in \$(seq 30); do bash '$d/click.sh' --scroll pulseaudio true & sleep 0.1; done ) &
-            $m '$d/scrolls-$i.json' 5; sleep 1"
+            $m '$d/scrolls-$i.json' 5; sleep 1" "$d"/{cidle,clicks,sidle,scrolls}-"$i".json
     done
 done
 
@@ -144,19 +163,21 @@ for ref in refs:
     total = lambda xs: (mean(x["sway_cpu"] + x["other_cpu"] for x in xs) * 60 / secs) if xs else None
     click = mean(c["waybar_self"] - i["waybar_self"] for c, i in zip(clicks, cidle)) / 20 * 1000
     scroll = mean(s["waybar_self"] - i["waybar_self"] for s, i in zip(scrolls, sidle)) / 30 * 1000
+    each = lambda xs: " / ".join(f"{total([x]):.1f}" for x in xs) or "–"
     rows.append((ref, [
         fmt(per_min(idle, "sway_cpu")), fmt(per_min(idlefx, "sway_cpu")),
         fmt(per_min(idle, "waybar_self")), fmt(per_min(idle, "waybar_children")),
         fmt(per_min(idle, "other_cpu")), fmt(total(idle)), fmt(total(idlefx)),
         fmt(mean(x.get("waybar_rss_kb", 0) for x in idle) / 1024, "MB", 0),
         fmt(mean(x.get("sway_rss_kb", 0) for x in (idlefx or idle)) / 1024, "MB", 0),
-        fmt(click, "ms", 0), fmt(scroll, "ms", 1)]))
+        fmt(click, "ms", 0), fmt(scroll, "ms", 1), each(idle), each(idlefx)]))
 
 labels = ["Compositor, idle (CPU/min)", "Compositor, idle with effects",
           "Bar drawing (CPU/min)", "Scripts the bar polls (CPU/min)",
           "Bar + all scripts + daemons (CPU/min)", "Total idle (CPU/min)",
           "Total idle with effects (CPU/min)", "Bar memory", "Compositor memory",
-          "Bar CPU per click", "Bar CPU per scroll step"]
+          "Bar CPU per click", "Bar CPU per scroll step",
+          "Total idle, each run (s)", "Total idle with effects, each run (s)"]
 print(f"Runs: {runs} × {secs:g} s idle per scenario (hidden headless sway).\n")
 print("| | " + " | ".join(f"`{r}`" for r, _ in rows) + " |")
 print("|---|" + "---|" * len(rows))

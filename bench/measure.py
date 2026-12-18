@@ -3,7 +3,9 @@
 (bench/perf-bench.sh). Records, over SECONDS, the CPU seconds of the hidden
 sway (found from $SWAYSOCK) and of every other process of the session (its
 XDG_RUNTIME_DIR), children reaped meanwhile included, split for waybar into
-its own drawing and the scripts it runs; and memory (RSS) at the end."""
+its own drawing and the scripts it runs; and memory (RSS) at the end.
+Writes nothing and exits 1 if the bar wasn't there from start to end: such
+a run would count as a bar that costs nothing."""
 import json
 import os
 import re
@@ -53,6 +55,8 @@ def main(path, seconds):
     a = snap()
     time.sleep(seconds)
     b = snap()
+    if not any(name == "waybar" and a.get(p, ("",))[0] == "waybar" for p, (name, *_) in b.items()):
+        sys.exit("measure.py: the bar wasn't running from start to end")
     res = {"seconds": seconds, "sway_cpu": 0.0, "other_cpu": 0.0,
            "waybar_self": 0.0, "waybar_children": 0.0, "procs": {}}
     for p, (name, own, kids, rss) in b.items():

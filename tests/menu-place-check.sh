@@ -16,10 +16,10 @@ SCALE=1.5   # nested.cfg's output scale: screenshot pixels per logical pixel
 place() {  # $1: pointer x (logical) → prints the menu's centre x (logical) and its edges
     local x=$1
     WAYBAR_RUNTIME_CSS="$out/bar.css" SHOT_WAIT=1.5 SHOT_SETUP="
-        '$repo/waybar/scripts/bar-menu.py' --daemon > '$out/menu.log' 2>&1 &
+        '$repo/rust/target/release/desk-ui' menu --daemon > '$out/menu.log' 2>&1 &
         '$here/vpointer.py' move $x 20 wait 6 &
         sleep 2.5; grim '$out/before.png'
-        '$repo/waybar/scripts/bar-menu.sh' out
+        '$repo/rust/target/release/desk' menu out
     " "$here/nested-shot.sh" "$out/after.png" true > /dev/null 2>&1
     magick "$out/before.png" "$out/after.png" -compose difference -composite -threshold 3% \
         -trim -format '%w %X' info: 2>/dev/null | awk -v s=$SCALE '{x = $2 + 0; printf "%d %d %d\n", (x + $1 / 2) / s, x / s, (x + $1) / s}'

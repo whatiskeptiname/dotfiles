@@ -1,8 +1,18 @@
 # dotfiles
 
-Sway + Waybar setup on Fedora (Wayland). Includes a legacy i3 + polybar config in `legacy/` (unmaintained, kept for reference).
+Sway + Waybar setup on Fedora (Wayland).
 
-![Sway Screenshot](./images/multi_window_sway.png)
+![The desktop: the bar, three terminals](./images/desktop.png)
+
+| | |
+|---|---|
+| ![Volume menu](./images/volume.png)<br>Volume menu: a click on the bar's speaker | ![Pomodoro panel](./images/pomodoro.png)<br>Pomodoro panel: a right-click on the clock |
+| ![Window switcher](./images/switcher.png)<br>Window switcher (`Mod+Tab`) | ![Notifications](./images/notifications.png)<br>Notifications (`Mod+n`) |
+
+<img src="./images/displays.png" alt="Display settings" width="420"><br>
+Display settings (`Mod+Shift+p`)
+
+`tests/readme-shots.sh` takes these again, in a hidden session with made-up data.
 
 
 ---
@@ -18,7 +28,7 @@ Sway + Waybar setup on Fedora (Wayland). Includes a legacy i3 + polybar config i
 | `swayidle` | Idle management (auto-lock + display off) |
 | `rofi` | App launcher, window switcher, power menu |
 | `jq` | Parses `swaymsg`'s window tree for the window switcher (`Mod+Tab`); builds the JSON for the waybar script modules |
-| `python3-gobject` + `gtk4-layer-shell` | The pomodoro panel (`waybar/scripts/pomodoro-panel.py`), a small GTK4 popup by the bar |
+| `gtk4-layer-shell` | desk-ui's windows: the bar's menus and pomodoro panel (small popups by the bar), and Display settings |
 | `kitty` | Terminal emulator |
 | `starship` | Clean, minimal cross-shell prompt |
 
@@ -44,7 +54,7 @@ Sway + Waybar setup on Fedora (Wayland). Includes a legacy i3 + polybar config i
 | `libnotify` / `notify-send` | Popups for focus mode (DND), pomodoro phase changes and low battery |
 | `pipewire-utils` / `pw-play` | Plays the charger, low-battery and pomodoro sounds |
 | `sound-theme-freedesktop` | The sound files those use (`/usr/share/sounds/freedesktop/stereo/`) |
-| `playerctl` | MPRIS media control — drives the waybar music cell (`playerctld` daemon, autostarted by sway, makes it follow the active player) |
+| `playerctl` | MPRIS media control — its `playerctld` daemon (autostarted by sway) stands for the player you used last, which the waybar music cell (`desk media`) follows |
 | `cava` | Audio spectrum analyzer — feeds the waybar music cell's visualizer |
 
 ### Screenshot
@@ -66,7 +76,6 @@ Sway + Waybar setup on Fedora (Wayland). Includes a legacy i3 + polybar config i
 | App | Purpose |
 |-----|---------|
 | `activitywatch` | Local time-tracking server + dashboard (`http://localhost:5600`) |
-| `python3-i3ipc` | Lets `aw-watcher-sway.py` read sway's window tree |
 
 ### Fonts
 - **CaskaydiaCove Nerd Font** — UI font (bar, borders, icons)
@@ -81,8 +90,17 @@ Sway + Waybar setup on Fedora (Wayland). Includes a legacy i3 + polybar config i
 sudo dnf install sway waybar swaylock swayidle rofi kitty thunar jq libnotify \
   wireplumber brightnessctl pulseaudio-utils pavucontrol grim slurp swappy \
   copyq network-manager-applet blueman playerctl \
-  pipewire-utils sound-theme-freedesktop python3-gobject gtk4-layer-shell \
+  pipewire-utils sound-theme-freedesktop gtk4-layer-shell \
   xdg-desktop-portal-wlr xdg-desktop-portal-gtk
+```
+
+Build `desk` and `desk-ui`, the Rust programs behind the bar's cells, its
+menus and panels, usage tracking and Display settings (`rust/`; the bar and
+sway run them through the `waybar/scripts/desk` and `desk-ui` links). Build
+again after changing `rust/`:
+```bash
+sudo dnf install rust cargo gtk4-devel gtk4-layer-shell-devel pulseaudio-libs-devel
+cargo build --release --manifest-path rust/Cargo.toml
 ```
 
 Install swayosd (Wayland OSD for volume/brightness):
@@ -155,14 +173,13 @@ ln -s ~/Documents/self/dotfiles/sway/scripts/lock.sh             ~/.config/sway/
 ln -s ~/Documents/self/dotfiles/sway/scripts/powermenu.sh        ~/.config/sway/scripts/powermenu.sh
 ln -s ~/Documents/self/dotfiles/sway/scripts/notify-osd.sh       ~/.config/sway/scripts/notify-osd.sh
 ln -s ~/Documents/self/dotfiles/sway/scripts/window-switcher.sh  ~/.config/sway/scripts/window-switcher.sh
-ln -s ~/Documents/self/dotfiles/sway/scripts/displays.py         ~/.config/sway/scripts/displays.py
 ln -s ~/Documents/self/dotfiles/sway/scripts/tablet.sh           ~/.config/sway/scripts/tablet.sh
 ln -s ~/Documents/self/dotfiles/sway/scripts/panels-start.sh     ~/.config/sway/scripts/panels-start.sh
 ln -s ~/Documents/self/dotfiles/sway/scripts/brightness.sh       ~/.config/sway/scripts/brightness.sh
 # The brightness popup's suns (sway/scripts/brightness.sh)
 mkdir -p ~/.local/share/icons/hicolor/scalable/status
 ln -s ~/Documents/self/dotfiles/icons/dotfiles-brightness-*-symbolic.svg ~/.local/share/icons/hicolor/scalable/status/
-chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh ~/Documents/self/dotfiles/sway/scripts/*.py
+chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh
 ```
 
 > **No `~/.config/sway/config.d/` needed.** Fedora's stock `/etc/sway/config`
@@ -193,6 +210,10 @@ ln -s ~/Documents/self/dotfiles/rofi/spotlight.rasi ~/.config/rofi/spotlight.ras
 mkdir -p ~/.config/swaync
 ln -s ~/Documents/self/dotfiles/swaync/config.json  ~/.config/swaync/config.json
 ln -s /tmp/swaync-runtime.css                       ~/.config/swaync/style.css
+# With an NVIDIA card beside the AMD one: keeps swaync off it (~100 MB less memory)
+mkdir -p ~/.config/systemd/user/swaync.service.d
+ln -s ~/Documents/self/dotfiles/swaync/systemd/no-nvidia.conf ~/.config/systemd/user/swaync.service.d/no-nvidia.conf
+systemctl --user daemon-reload
 ```
 
 Their colours follow the bar's, which change every boot: `burn-in.sh` writes
@@ -218,8 +239,8 @@ ln -s ~/Documents/self/dotfiles/starship/starship.toml ~/.config/starship.toml
 ### 7. Make scripts executable
 
 ```bash
-chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh ~/Documents/self/dotfiles/sway/scripts/*.py
-chmod +x ~/Documents/self/dotfiles/waybar/scripts/*.sh ~/Documents/self/dotfiles/waybar/scripts/*.py
+chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh
+chmod +x ~/Documents/self/dotfiles/waybar/scripts/*.sh
 ```
 
 ### 8. Fix wallpaper path
@@ -246,20 +267,19 @@ so the server lands at `~/.local/opt/activitywatch/aw-server-rust/aw-server-rust
 Only that server is used — the bundled `aw-qt` and its X11 watchers don't work on Wayland.
 
 ```bash
-sudo dnf install python3-i3ipc
 mkdir -p ~/.local/opt && unzip activitywatch-*-linux-x86_64.zip -d ~/.local/opt
 chmod +x ~/.local/opt/activitywatch/aw-server-rust/aw-server-rust
 
-mkdir -p ~/.config/activitywatch ~/.config/systemd/user
-ln -s ~/Documents/self/dotfiles/activitywatch/aw-watcher-sway.py              ~/.config/activitywatch/aw-watcher-sway.py
+mkdir -p ~/.config/systemd/user
 ln -s ~/Documents/self/dotfiles/activitywatch/systemd/aw-server.service       ~/.config/systemd/user/aw-server.service
 ln -s ~/Documents/self/dotfiles/activitywatch/systemd/aw-watcher-sway.service ~/.config/systemd/user/aw-watcher-sway.service
-chmod +x ~/Documents/self/dotfiles/activitywatch/aw-watcher-sway.py
 systemctl --user daemon-reload
 systemctl --user enable --now aw-server.service aw-watcher-sway.service
 ```
 
-Both units hang off `sway-session.target`, so they start and stop with sway.
+Both units hang off `sway-session.target`, so they start and stop with sway. The
+watcher is `desk aw-watcher`, built in step 1 and found through the bar's scripts
+folder (step 5).
 For per-website / per-video time, also install the **ActivityWatch Web Watcher**
 extension from the Chrome Web Store.
 
@@ -342,13 +362,15 @@ Runs on every sway start/reload and randomizes:
   bar's CSS keeps them invisible another 0.5 s and fades them in
   (`tests/tooltip-delay-check.sh`).
 
-### Clock & Pomodoro (waybar, center — `waybar/scripts/pomodoro.sh`)
-One cell is both the clock and a pomodoro timer.
+### Clock & Pomodoro (waybar, center — `desk pomodoro --watch`, `waybar/scripts/pomodoro.sh`)
+One cell is both the clock and a pomodoro timer. `desk pomodoro --watch` runs as long as the
+bar does and updates on the second; the clicks and the panel use `pomodoro.sh`, which keeps
+the timer's state in a file. The cell watches that file, so a click shows at once
 - **Hover** — the month calendar, today underlined
 - **Left-click** — toggles the full date (`Thu, 2026-11-26 · 17∶47∶22`). While a
   pomodoro runs, it swaps the countdown for the full date and time instead
-- **Right-click** — opens the pomodoro panel (`pomodoro-panel.py`, a GTK4
-  layer-shell popup next to the bar): start / pause / resume, skip, reset, and the
+- **Right-click** — opens the pomodoro panel (`desk-ui pomodoro`,
+  `rust/src/bin/desk-ui/pomodoro.rs`, a GTK4 layer-shell popup next to the bar): start / pause / resume, skip, reset, and the
   settings: work, short break and long break length, long break every N sessions,
   sound, and whether work starts by itself after a break. Settings are saved to
   `~/.config/waybar-pomodoro.conf` (outside the repo). It closes on Escape, a click
@@ -364,13 +386,18 @@ One cell is both the clock and a pomodoro timer.
 - The timer keeps its state in `$XDG_RUNTIME_DIR`, so it survives the waybar
   restarts `burn-in.sh` does on every sway reload
 
-### CPU & GPU Cells (`waybar/scripts/cpu.sh`, `gpu.sh`)
+### CPU & GPU Cells (`desk cpu`, `desk gpu`)
 - **CPU** — usage and temperature in one cell (`12% 45°C`), like the GPU cell
   (`usage% VRAM temp`). The temperature is the CPU's own sensor (k10temp Tctl);
-  the cell turns red at 80 °C. Hover: total usage, average clock, fans, per-core usage
-- **GPU** — click cycles which GPU the cell shows (at once, from the last stats; fresh ones follow within 2 s); hover lists every GPU
+  the cell turns red at 80 °C. Hover: total usage, average clock, fans, per-core usage.
+  `desk cpu` runs as long as the bar does and updates the cell each second, so
+  waybar doesn't start a script every second
+- **GPU** — click cycles which GPU the cell shows (at once, from the last stats; fresh ones follow); hover lists every GPU.
+  `desk gpu --watch` runs as long as the bar does and reads them every 2 s. It never wakes a
+  sleeping GPU, and asks `nvidia-smi` only while the NVIDIA one is awake: every 2 s while the
+  cell shows it, else every 10 s (so its numbers in the tooltip can be 10 s old)
 - **Fans** — both tooltips end with `Fans: X · Y RPM` (or `Fans: off`), from
-  `waybar/scripts/fans.sh`. It reads the `lenovo_wmi_other` hwmon sensor; `yogafan`
+  `rust/src/sensors.rs`. It reads the `lenovo_wmi_other` hwmon sensor; `yogafan`
   also exists on this Legion but always reads 0. The firmware runs both fans as a
   pair over shared heat pipes (a CPU-only or GPU-only load raises both alike), so
   neither is a CPU or GPU fan and both tooltips show both
@@ -425,7 +452,7 @@ instead, without echo:
 - Meet and Teams suppress background noise on the mic, which can muffle
   music; their audio settings can turn that off
 
-### Display Settings (`sway/scripts/displays.py`)
+### Display Settings (`desk-ui displays`, `rust/src/bin/desk-ui/displays.rs`)
 
 A window for arranging screens, much like Windows' Settings > Display. Open it
 with `Mod+Shift+p`, from the button under the brightness slider (click the
@@ -463,7 +490,7 @@ monitor on the same HDMI port keeps its own. They go to
 `~/.config/sway/outputs`, which the sway config includes after its default
 output lines. Neither file is in the repo.
 
-Which screens are off is applied by `displays.py --watch` (started by sway),
+Which screens are off is applied by `desk displays --watch` (started by sway),
 not saved in sway's config. That way "Show only on the external screen"
 turns the laptop panel off only while that screen is plugged in. When you
 unplug it, the panel comes back on, so you're never left with no screen.
@@ -537,16 +564,19 @@ Run by Claude Code's `Stop` and `Notification` hooks:
 - One notification per session, replaced by the next; a sound for each
 
 ### Music Cell (waybar, beside the clock)
-Visible whenever a player is **Playing** or **Paused** — only disappears when fully stopped:
-- **Prev / next** — dedicated buttons, `playerctl previous`/`next`
-- **Now playing** — scrolling marquee (artist - title), icon swaps play/pause with real status. The cell is a fixed 14 character slots wide (monospace, padded), so it never changes width with the title; wider scripts (CJK, emoji) are cut with an ellipsis
-- **Click the track name** — toggles play/pause (`playerctl play-pause`)
-- **Cava spectrum visualizer** — 8-bar rainbow histogram driven by real audio (`waybar/scripts/cava-viz.sh`, config in `cava/`)
+Visible whenever a player is **Playing** or **Paused** — only disappears when fully stopped.
+`desk media` (`rust/src/media.rs`) talks to the players over D-Bus (MPRIS) and
+updates the cells only when a player changes something, or as a long title
+scrolls; it follows `playerctld` (the player you used last), like `playerctl`:
+- **Prev / next** — dedicated buttons (`desk media previous`/`next`)
+- **Now playing** — scrolling marquee (artist - title, or just the title when there's no artist), icon swaps play/pause with real status. The cell is a fixed 14 character slots wide (monospace, padded), so it never changes width with the title; wider scripts (CJK, emoji) are cut with an ellipsis
+- **Click the track name** — toggles play/pause (`desk media play-pause`)
+- **Cava spectrum visualizer** — 8-bar rainbow histogram driven by real audio (`desk cava`, config in `cava/`). It runs `cava` only while a player is playing or paused
 - Always the module closest to the clock, whichever physical side it lands on (see OLED Burn-in Prevention above)
 
 ### Notifications
 - **swayosd** — OSD for volume/brightness/mic, styled like the bar's menus (`swayosd/style.css`)
-- Volume, mic, and brightness are also directly scroll/click-controllable on their waybar icons, not just via the `XF86` media keys — scroll raises/lowers, clicking the volume or mic icon opens a small menu, under the icon, with a level slider at the top (like the brightness one; turning a muted device up unmutes it) and the list to pick the output or mic (`waybar/scripts/bar-menu.py`; whatever is playing or recording moves to it, and a Mute switch mutes the active device, and "Sound settings" opens `pavucontrol`), right-clicking mutes. Clicking the brightness icon opens a brightness slider (drag, scroll or arrow keys; never below 1%). Like the speaker's waves, the brightness sun shows the level: hollow when dim, longer rays in the middle, solid when bright; so do the slider's sun and the popup when you scroll or press the brightness keys (`sway/scripts/brightness.sh`: swayosd's own brightness popup has one fixed icon, so it sets the brightness itself and shows swayosd's custom popup with the suns in `icons/`). The menu stays running in the background (started from `sway/config`), so it opens instantly
+- Volume, mic, and brightness are also directly scroll/click-controllable on their waybar icons, not just via the `XF86` media keys — scroll raises/lowers, clicking the volume or mic icon opens a small menu, under the icon, with a level slider at the top (like the brightness one; turning a muted device up unmutes it) and the list to pick the output or mic (`desk-ui menu`, `rust/src/bin/desk-ui/menu.rs`; whatever is playing or recording moves to it, and a Mute switch mutes the active device, and "Sound settings" opens `pavucontrol`), right-clicking mutes. Clicking the brightness icon opens a brightness slider (drag, scroll or arrow keys; never below 1%). Like the speaker's waves, the brightness sun shows the level: hollow when dim, longer rays in the middle, solid when bright; so do the slider's sun and the popup when you scroll or press the brightness keys (`sway/scripts/brightness.sh`: swayosd's own brightness popup has one fixed icon, so it sets the brightness itself and shows swayosd's custom popup with the suns in `icons/`). The menu stays running in the background (started from `sway/config`), so it opens instantly
 - The volume icon shows where sound is going: speakers (volume level), headphones, headset, HDMI/DisplayPort (monitor), portable speaker, car or phone, with a Bluetooth mark for Bluetooth devices and a crossed-out version when muted. Muted or at 0%, the cell is greyed out. Hovering shows the device name
 - The workspaces pill lists every monitor's workspaces; with two or more monitors, those on another monitor than the bar's are drawn as little monitors (a hairline outline shaped like the other chips, on a tiny stand), and the one showing there is outlined in the accent, and filled like the active chip while your pointer (the focus) is on that monitor colour
 - Hovering a cell you can use (click or scroll) or a workspace number lifts it slightly with an elastic overshoot and lights it up; clicking a cell that does something presses it into the bar and springs it back up, with a flash and a ripple in its side's colour spreading from its edge (workspace numbers jump while pressed). Display-only cells (memory, disk, CPU, visualizer) stay still. GTK's CSS has no transforms, so cells move by trading top and bottom margin within 6px of headroom (the bar is 36px, cells 30px). `waybar/scripts/click.sh` runs the click actions and plays the jump, since waybar has no pressed state for its cells
@@ -585,16 +615,17 @@ Lock screen (`sway/scripts/lock.sh`):
 - Blinking workspace indicator in waybar
 
 ### Google Meet
-- The meeting's own window (Chrome, titled "Meet - <meeting>") floats and is
-  sticky, so it stays in view on every workspace; a browser window with a
-  Meet tab stays tiled (`tests/meet-float-check.sh`)
+- The meeting's pop-out window floats and is sticky, so it stays in view on
+  every workspace, at 348x511 to start with. A meeting in a window of its
+  own and a browser window with a Meet tab stay tiled (`desk meet --watch`,
+  `tests/meet-float-check.sh`)
 - Chrome gives that window no edges to drag, so it gets a 1px border of
   sway's, like every floating window: resize it with Mod + right-drag
   anywhere on the window (or drag that hairline)
 - It opens at 348x511 (350x513 with the border); a size you drag it to
   stays, as sway applies the rule once per window
 
-### Usage Tracking (`activitywatch/aw-watcher-sway.py`)
+### Usage Tracking (`desk aw-watcher`, `rust/src/aw.rs`)
 Daily per-app time in the ActivityWatch dashboard (`http://localhost:5600`).
 Mainstream trackers (RescueTime, ActivityWatch's own watchers) count only the focused
 window and treat you as away after a few minutes without input — so a video you're
@@ -631,7 +662,11 @@ effects, CPU per click and per scroll step. Each ref is unpacked with `git
 archive`, and its click script is pointed at the test bar, never the live one.
 Results so far are in `bench/results/`. The 2026-12-16 baseline is before the
 scripts move to Rust: most of the idle cost there is the bar starting scripts
-every second.
+every second. A run in which the bar wasn't there the whole time is done again.
+
+`bench/script-cost.sh [-r] [-o OUT.md] [CASE...]` measures each script on its own:
+CPU per run, or per minute for the ones that keep running, and how much of it is
+bash itself. `-r` adds the Rust versions (`desk ...`).
 
 ## Screen Sharing (Wayland / PipeWire)
 

@@ -21,15 +21,15 @@ cp "$out/bar/waybar-runtime.css" "$out/live.css"
 
 # name | cell id | action (as in config.jsonc)
 cases="control|pulseaudio|true
-volume|pulseaudio|$scripts/bar-menu.sh out
-mic|custom-mic|$scripts/bar-menu.sh in
-brightness|backlight|$scripts/bar-menu.sh light
+volume|pulseaudio|$scripts/desk menu out
+mic|custom-mic|$scripts/desk menu in
+brightness|backlight|$scripts/desk menu light
 notifications|custom-notification|true"
 
 export WAYBAR_RUNTIME_CSS=$out/live.css
 WAYBAR_RUNTIME_CSS=$out/live.css SHOT_WAIT=0.2 SHOT_SETUP="
     waybar -c '$out/bar.jsonc' -s '$out/live.css' > '$out/waybar.log' 2>&1 &
-    '$scripts/bar-menu.py' --daemon > /dev/null 2>&1 &
+    '$repo/rust/target/release/desk-ui' menu --daemon > /dev/null 2>&1 &
     swaync > /dev/null 2>&1 &   # the notification cell shows only with it
     sleep 4
     while IFS='|' read -r name cell action; do
@@ -39,7 +39,7 @@ WAYBAR_RUNTIME_CSS=$out/live.css SHOT_WAIT=0.2 SHOT_SETUP="
         while (( (\$(date +%s%N) - t0) / 1000000 < 1300 )); do
             grim -g '0,0 700x46' -t ppm '$out/'\$name/\$(( (\$(date +%s%N) - t0) / 1000000 )).ppm
         done
-        case \$action in *bar-menu.sh*) \$action; sleep 0.8 ;; esac   # close the menu again
+        case \$action in *'desk menu'*) \$action; sleep 0.8 ;; esac   # close the menu again
         sleep 0.7
     done <<< \"$cases\"
 " "$here/nested-shot.sh" "$out/end.png" true > /dev/null 2>&1

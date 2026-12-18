@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# The bar runs desk cava (rust/src/cava.rs) now. This stays as what
+# tests/rust-cells-check.sh and bench/script-cost.sh compare it with.
+#
 # Continuously-looping waybar custom module: streams cava's raw bar heights
 # and renders them as a small rainbow histogram, visible while Playing or
 # Paused (matches custom/mpris-now's own condition).

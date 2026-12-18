@@ -14,9 +14,9 @@
 # modules. The command starts first, so the animation never delays it.
 #
 # In a burst of events (a touchpad scroll, a double-click) only the last
-# event's timer removes the rule. Each scroll step swaps the rule between
-# two identical animations, scroll-pulse-a and -b: changing the name is what
-# makes GTK play it again.
+# event's timer removes the rule. Each click or scroll step in a burst swaps
+# the rule between two identical animations (click-jump-a and -b,
+# scroll-pulse-a and -b): changing the name is what makes GTK play it again.
 
 fx=jump
 [ "$1" = --scroll ] && { fx=pulse; shift; }
@@ -33,7 +33,8 @@ output=$(swaymsg -t get_outputs -r 2>/dev/null | jq -r '.[] | select(.focused) |
 sel="${output:+window#waybar.$output }#$cell"
 
 if [ "$fx" = jump ]; then
-    rule=$'\n'"$sel { animation: click-jump 500ms ease-out; } /* click-jump */"
+    rule=$'\n'"$sel { animation: click-jump-a 500ms ease-out; } /* click-jump */"
+    other=${rule/jump-a/jump-b}
     hold=0.55
     kind=click-jump
 else
@@ -55,14 +56,12 @@ set_rule() {  # on|off: add or remove this cell's rule (same inode: no rename)
     local content
     flock 9
     content=$(<"$css")
-    if [ "$1" = on ] && [ "$fx" = pulse ]; then
+    if [ "$1" = on ]; then
         if [[ $content == *"$rule"* ]]; then   # restart: swap to the twin
             printf '%s\n' "${content//"$rule"/}$other" > "$css"
         else
             printf '%s\n' "${content//"$other"/}$rule" > "$css"
         fi
-    elif [ "$1" = on ]; then
-        [[ $content == *"$rule"* ]] || printf '%s\n' "$content$rule" > "$css"
     else
         # Every rule of this kind for this cell, whichever output it was
         # written for (focus can move mid-burst).
@@ -76,7 +75,12 @@ set_rule() {  # on|off: add or remove this cell's rule (same inode: no rename)
 }
 
 set_rule on
-sleep "$hold" 9>&-
-# Only the latest event of a burst ends the animation.
-[ "$(<"$stamp")" = "$me" ] && set_rule off
+# Ending the animation waits in the background: waybar doesn't update a
+# cell that runs on a timer (the clock, the GPU) until its click command
+# has exited, so waiting here held the click's result back by $hold.
+{
+    sleep "$hold" 9>&-
+    # Only the latest event of a burst ends the animation.
+    [ "$(<"$stamp")" = "$me" ] && set_rule off
+} < /dev/null > /dev/null 2>&1 &
 exit 0

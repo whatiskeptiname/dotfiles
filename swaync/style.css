@@ -61,11 +61,23 @@
   border-color: #f7768e;
 }
 
-/* The notification centre: the same card, bigger. */
+/* The notification centre: the same card, bigger. Opening, it squeezes out
+   from the top, under the bar, like the bar's menus (keep in step with
+   POP_CSS in rust/src/panel.rs); GTK replays it each time swaync shows it.
+   No fade: SwayFX blurs behind what's drawn, so a fade would show the blur
+   ahead of the panel. */
+@keyframes squeeze-out {
+    from { transform: scale(0.30, 0.06); }
+    70%  { transform: scale(1.01, 1.03); }
+    to   { transform: none; }
+}
+
 .control-center {
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.10);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  animation: squeeze-out 180ms ease-out;
+  transform-origin: top;
 }
 
 .widget-title > button,

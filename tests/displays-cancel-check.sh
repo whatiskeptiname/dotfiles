@@ -1,89 +1,81 @@
 #!/bin/bash
-# Checks the display settings window's Cancel and Done buttons. In the
-# hidden test session, with two screens and a HOME of its own (so your
-# saved display settings are never touched): the real window is opened, a
-# change made through its own code (screen 2 moved, as dragging it does),
-# then its "Cancel" button pressed (its clicked signal): the screens and
-# the saved settings must be back as they were and the window closed. Then
-# again with "Done": the change must stay and the window close.
-# Usage: tests/displays-cancel-check.sh   → "ok displays cancel" or FAIL
+# Checks the display settings window (desk-ui displays) keeps or undoes a
+# change as asked. In the hidden test session, with two screens and a HOME
+# of its own (so your saved display settings are never touched; only the
+# fonts are linked in): the window is opened and a virtual pointer
+# (tests/vpointer.py) drags screen 2 below screen 1, which sway must apply
+# at once. Then, one session each:
+#   cancel   Cancel: back as it was, the window closed
+#   done     Done: the change stays, the window closed
+#   revert   Revert: back as it was, the window still open
+#   keep     Keep changes, then 9 s: the change stays. Then screen 2
+#            dragged to the left and nothing for 9 s: back to the kept
+#            settings (screen 2 below), not to those the window opened with
+#   timeout  nothing for 9 s: back as it was (it asks for 7 s)
+# Usage: tests/displays-cancel-check.sh [CASE...]   → "ok displays cancel" or FAIL
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(dirname "$here")
 out=$(mktemp -d "${TMPDIR:-/tmp}/displays-cancel.XXXXXX")
-trap 'rm -rf "$out"' EXIT
-mkdir -p "$out/home"
+trap '[[ -n ${KEEP:-} ]] || rm -rf "$out"' EXIT
+cargo build -q --release --manifest-path "$repo/rust/Cargo.toml" || { echo "FAIL: build"; exit 1; }
+"$here/dry-run.sh" "$out/dry" > /dev/null
 
-cat > "$out/drive.py" <<'EOF'
-"""drive.py BUTTON: open the window, move screen 2, press BUTTON; print JSON."""
-import importlib.util, json, subprocess, sys
-from gi.repository import GLib, Gtk
+# Logical px of the two-screen layout (3626×1080, side by side). The
+# window opens at the same spot each time: screen 2's box at 987,373;
+# dropped at 720,470 it lands below screen 1. The banner's Revert and Keep changes at 996 and
+# 1100, 571; the footer's Cancel and Done at 995 and 1115, 850.
+v=$here/vpointer.py
+drag="'$v' move 987 373 wait 0.2 down wait 0.1 move 950 390 wait 0.1 move 880 420 wait 0.1 move 800 450 wait 0.1 move 720 470 wait 0.2 up wait 0.3 > /dev/null 2>&1; sleep 1"
+# After the drag the layout is 1920×2146 (screen 2 below), which the
+# pointer has to be told.
+click() { echo "VPOINTER_LAYOUT=1920x2146 '$v' move $1 $2 wait 0.2 click wait 0.3 > /dev/null 2>&1"; }
+# In the kept layout screen 2's box is at 852,420; dropped at 640,330 it
+# lands left of screen 1.
+again="VPOINTER_LAYOUT=1920x2146 '$v' move 852 420 wait 0.2 down wait 0.1 move 800 400 wait 0.1 move 720 360 wait 0.1 move 640 330 wait 0.2 up wait 0.3 > /dev/null 2>&1; sleep 1"
+where='swaymsg -rt get_outputs | jq -c "[.[] | select(.name == \"HEADLESS-2\") | .rect.x, .rect.y]"'
+windows='swaymsg -t get_tree | jq "[.. | objects | select(.app_id? == \"dotfiles.Displays\")] | length"'
+declare -A steps=(
+    [cancel]="$(click 995 850); sleep 1"
+    [done]="$(click 1115 850); sleep 1"
+    [revert]="$(click 996 571); sleep 1"
+    [keep]="$(click 1100 571); sleep 9; ($where) > '$out/keep.kept'; $again; ($where) > '$out/keep.again'; sleep 9"
+    [timeout]="sleep 9"
+)
+# Where screen 2 must end up, and whether the window must still be open.
+declare -A want=(
+    [cancel]="[1706,0] 0" [done]="[0,1066] 0" [revert]="[1706,0] 1" [keep]="[0,1066] 1" [timeout]="[1706,0] 1"
+)
+cases=("$@"); [ $# -eq 0 ] && cases=(cancel done revert keep timeout)
 
-spec = importlib.util.spec_from_file_location("displays", sys.argv[1])
-d = importlib.util.module_from_spec(spec); spec.loader.exec_module(d)
-button_label = sys.argv[2]
-
-def positions():
-    outs = json.loads(subprocess.run(["swaymsg", "-rt", "get_outputs"], capture_output=True, text=True).stdout)
-    return {o["name"]: [o["rect"]["x"], o["rect"]["y"]] for o in outs if o["active"]}
-
-def find(widget, label):
-    if isinstance(widget, Gtk.Button) and widget.get_label() == label:
-        return widget
-    child = widget.get_first_child()
-    while child is not None:
-        if (hit := find(child, label)) is not None:
-            return hit
-        child = child.get_next_sibling()
-    return None
-
-result = {}
-app = d.App()
-
-def step():
-    w = app.window
-    result["before"] = positions()
-    second = sorted(w.screens, key=lambda e: e["name"])[1]
-    second["x"], second["y"] = 0, 2000          # below screen 1, as a drag there does
-    w.change()
-    result["changed"] = positions()
-    button = find(w, button_label)
-    if button is None:
-        result["error"] = f"no {button_label} button"
-    else:
-        button.emit("clicked")
-    GLib.timeout_add(600, finish)
-    return False
-
-def finish():
-    result["after"] = positions()
-    result["window_open"] = bool(app.window and app.window.get_visible())
-    print(json.dumps(result), flush=True)
-    app.release()
-    app.quit()
-    return False
-
-app.hold()  # pressing the button closes its only window; stay to report
-app.connect("activate", lambda *_: GLib.timeout_add(1500, step))
-GLib.set_prgname(d.APP_ID)
-app.run([sys.argv[0]])
-EOF
-
-for button in Cancel Done; do
-    HOME="$out/home" SHOT_WAIT=0.2 SHOT_SETUP="
+fail=0
+for c in "${cases[@]}"; do
+    home=$out/home-$c
+    mkdir -p "$home/.local/share" "$home/.config"
+    ln -s "$HOME/.local/share/fonts" "$home/.local/share/fonts"
+    [ -e "$HOME/.config/fontconfig" ] && ln -s "$HOME/.config/fontconfig" "$home/.config/fontconfig"
+    WAYBAR_RUNTIME_CSS="$out/dry/waybar-runtime.css" SHOT_WAIT=0.2 SHOT_SETUP="
+        export HOME='$home' WAYBAR_RUNTIME_CSS='$out/dry/waybar-runtime.css' VPOINTER_LAYOUT=3626x1080
         swaymsg create_output > /dev/null; sleep 0.5
-        timeout 20 python3 '$out/drive.py' '$repo/sway/scripts/displays.py' $button > '$out/$button.json' 2> '$out/$button.log'
-    " "$here/nested-shot.sh" "$out/end.png" true > /dev/null 2>&1
+        '$v' move 1300 900 wait 60 > /dev/null 2>&1 &
+        '$repo/rust/target/release/desk-ui' displays > '$out/$c.log' 2>&1 &
+        sleep 3
+        $drag
+        ($where) > '$out/$c.changed'
+        ${steps[$c]}
+        echo \"\$($where) \$($windows)\" > '$out/$c.after'
+    " "$here/nested-shot.sh" "$out/$c.png" true > /dev/null 2>&1
+    changed=$(cat "$out/$c.changed" 2>/dev/null)
+    after=$(cat "$out/$c.after" 2>/dev/null)
+    if [ "$changed" != "[0,1066]" ]; then
+        echo "FAIL: $c: the drag didn't move screen 2 below screen 1 (it's at ${changed:-?})"; fail=1
+    elif [ "$c" = keep ] && [ "$(cat "$out/keep.kept" 2>/dev/null)" != "[0,1066]" ]; then
+        echo "FAIL: keep: the kept change didn't stay: $(cat "$out/keep.kept" 2>/dev/null)"; fail=1
+    elif [ "$c" = keep ] && [ "$(cat "$out/keep.again" 2>/dev/null)" = "[0,1066]" ]; then
+        echo "FAIL: keep: the second drag didn't move screen 2 (test broken)"; fail=1
+    elif [ "$after" != "${want[$c]}" ]; then
+        echo "FAIL: $c: screen 2 at, windows open: ${after:-?}, wanted ${want[$c]}"; fail=1
+    fi
 done
-
-check() {  # $1 button, $2 jq test, $3 message
-    jq -e "$2" "$out/$1.json" > /dev/null 2>&1 || { echo "FAIL: $1: $3: $(cat "$out/$1.json" 2>/dev/null) $(tail -3 "$out/$1.log")"; exit 1; }
-}
-for b in Cancel Done; do
-    check $b '.error == null' "button missing"
-    check $b '.changed != .before' "the change didn't apply (test broken)"
-    check $b '.window_open == false' "the window stayed open"
-done
-check Cancel '.after == .before' "the screens weren't put back"
-check Done '.after == .changed' "the change wasn't kept"
+(( fail )) && exit 1
 echo "ok displays cancel"

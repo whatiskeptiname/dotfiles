@@ -1,0 +1,15 @@
+light 80 %
+out level 45%
+out sharing
+out not muted
+out * 󰕾 Speakers | alsa_output.pci-0000_00_1f.3.analog-stereo analog-output-speaker
+out   󰋋 Headphones | alsa_output.pci-0000_00_1f.3.analog-stereo analog-output-headphones
+out   󰋋󰂯 Buds | bluez_output.00_11_22_33_44_55.1 
+out   󰍹 HDMI / DisplayPort | alsa_output.pci-0000_01_00.1.hdmi-stereo 
+in level 55%
+in sharing
+in muted
+in * 󰍬<span font_size="60%" rise="-4pt">󰌢</span> Internal Microphone | alsa_input.pci-0000_00_1f.3.analog-stereo 
+in   󰍬<span font_size="60%" rise="-4pt">󰖠</span> HD Webcam | alsa_input.usb-Cam_123-02.mono-fallback 
+in   󰍬<span font_size="60%" rise="-4pt">󰂯</span> Buds | bluez_input.00_11_22_33_44_55.0 
+in   󰍬<span font_size="60%" rise="-4pt">󱒃</span> Mic + computer audio | share_mic 

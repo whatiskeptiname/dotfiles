@@ -38,12 +38,16 @@
         "all-outputs": true
     },
 
+    // The media cells: desk media (rust/src/media.rs) follows the players
+    // over D-Bus and prints only when one changes (or as a long title
+    // scrolls), and the clicks go to the player the cells show.
     "custom/mpris-prev": {
-        "exec": "st=$(playerctl status 2>/dev/null); { [ \"$st\" = Playing ] || [ \"$st\" = Paused ]; } && printf '%s' '󰒮'",
+        "exec": "~/.config/waybar/scripts/desk media prev-button",
         "format": "{}",
         "hide-empty-text": true,
-        "interval": 1,
-        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-prev playerctl previous",
+        "restart-interval": 5,
+        "exec-on-event": false,
+        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-prev ~/.config/waybar/scripts/desk media previous",
         "tooltip": false
     },
 
@@ -52,7 +56,7 @@
     // the title's script (CJK and emoji are wider, Devanagari narrower);
     // what doesn't fit is cut with an ellipsis.
     "custom/mpris-now": {
-        "exec": "~/.config/waybar/scripts/mpris-now.sh",
+        "exec": "~/.config/waybar/scripts/desk media now",
         "format": "{}",
         "return-type": "json",
         "min-length": 14,
@@ -60,22 +64,23 @@
         "align": 0,   // left, so the play icon stays put when a title is narrower
         "hide-empty-text": true,
         "restart-interval": 5,
-        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-now playerctl play-pause",
+        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-now ~/.config/waybar/scripts/desk media play-pause",
         "exec-on-event": false,
         "tooltip": true   // the whole artist - title (the cell shows 12 characters)
     },
 
     "custom/mpris-next": {
-        "exec": "st=$(playerctl status 2>/dev/null); { [ \"$st\" = Playing ] || [ \"$st\" = Paused ]; } && printf '%s' '󰒭'",
+        "exec": "~/.config/waybar/scripts/desk media next-button",
         "format": "{}",
         "hide-empty-text": true,
-        "interval": 1,
-        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-next playerctl next",
+        "restart-interval": 5,
+        "exec-on-event": false,
+        "on-click": "~/.config/waybar/scripts/click.sh custom-mpris-next ~/.config/waybar/scripts/desk media next",
         "tooltip": false
     },
 
     "custom/cava": {
-        "exec": "~/.config/waybar/scripts/cava-viz.sh",
+        "exec": "~/.config/waybar/scripts/desk cava",
         "format": "{}",
         "hide-empty-text": true,
         "restart-interval": 5,
@@ -87,13 +92,13 @@
     // Started from the right-click panel, it shows the countdown; left-click
     // then swaps in the full date and time, middle-click pauses. The tooltip
     // is always the calendar. The '∶' argument is
-    // the clock separator burn-in.sh rotates.
+    // the clock separator burn-in.sh rotates. It runs as long as the bar
+    // does: each second, and at once when a click changes the timer's state.
     "custom/pomodoro": {
-        "exec": "~/.config/waybar/scripts/pomodoro.sh status '∶'",
+        "exec": "~/.config/waybar/scripts/desk pomodoro --watch '∶'",
         "return-type": "json",
         "format": "{}",
-        "interval": 1,
-        "signal": 9,
+        "restart-interval": 5,
         "on-click": "~/.config/waybar/scripts/click.sh custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh view",
         "on-click-right": "~/.config/waybar/scripts/click.sh custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh panel",
         "on-click-middle": "~/.config/waybar/scripts/click.sh custom-pomodoro ~/.config/waybar/scripts/pomodoro.sh pause",
@@ -102,27 +107,29 @@
         "tooltip": true
     },
 
-    // Script instead of the built-in cpu module: shows usage and temperature
-    // in one cell like custom/gpu, and the tooltip can include the fans.
+    // desk cpu instead of the built-in cpu module: shows usage and
+    // temperature in one cell like custom/gpu, and the tooltip can include
+    // the fans. It runs as long as the bar does and prints each second
+    // (no "interval": waybar doesn't start a script every second).
     "custom/cpu": {
-        "exec": "~/.config/waybar/scripts/cpu.sh",
+        "exec": "~/.config/waybar/scripts/desk cpu",
         "return-type": "json",
         "format": "<span color='@LOOK1@'></span> {}",
-        "interval": 1,
+        "restart-interval": 5,
         "tooltip": true
     },
 
+    // Runs as long as the bar does: every 2 s, and at once on a click.
     "custom/gpu": {
-        "exec": "~/.config/waybar/scripts/gpu.sh",
-        "on-click": "~/.config/waybar/scripts/click.sh custom-gpu ~/.config/waybar/scripts/gpu.sh next",
-        "signal": 8,
+        "exec": "~/.config/waybar/scripts/desk gpu --watch",
+        "on-click": "~/.config/waybar/scripts/click.sh custom-gpu ~/.config/waybar/scripts/desk gpu next",
         "return-type": "json",
         "format": "<span color='@LOOK2@'>{icon}</span> {text}",
         "format-icons": {
             "integrated": "󰌨",
             "dedicated": "󰾲"
         },
-        "interval": 2,
+        "restart-interval": 5,
         "tooltip": true
     },
 
@@ -186,8 +193,8 @@
         "format": "<span color='@CLICK3@' font_family='CaskaydiaCove Nerd Font'>{icon}</span> {percent:\u2007>3}%",
         "format-icons": ["󰖙", "", "󰖨"],
         "tooltip-format": "Screen brightness {percent}%\nClick: slider · Scroll: brighter / dimmer",
-        // Click: a brightness slider (scripts/bar-menu.sh).
-        "on-click": "~/.config/waybar/scripts/click.sh backlight ~/.config/waybar/scripts/bar-menu.sh light",
+        // Click: a brightness slider (desk menu light).
+        "on-click": "~/.config/waybar/scripts/click.sh backlight ~/.config/waybar/scripts/desk menu light",
         "on-scroll-up": "~/.config/waybar/scripts/click.sh --scroll backlight ~/.config/sway/scripts/brightness.sh raise",
         "on-scroll-down": "~/.config/waybar/scripts/click.sh --scroll backlight ~/.config/sway/scripts/brightness.sh lower"
     },
@@ -235,8 +242,8 @@
             "default-muted":    "󰝟"
         },
         "tooltip-format": "{desc} · {volume}%\nClick: pick output · Right-click: mute · Scroll: louder / quieter",
-        // Click: pick the output (scripts/bar-menu.sh). Right-click: mute.
-        "on-click": "~/.config/waybar/scripts/click.sh pulseaudio ~/.config/waybar/scripts/bar-menu.sh out",
+        // Click: the volume and outputs (desk menu out). Right-click: mute.
+        "on-click": "~/.config/waybar/scripts/click.sh pulseaudio ~/.config/waybar/scripts/desk menu out",
         "on-click-right": "~/.config/waybar/scripts/click.sh pulseaudio swayosd-client --output-volume mute-toggle",
         "on-scroll-up": "~/.config/waybar/scripts/click.sh --scroll pulseaudio swayosd-client --output-volume raise",
         "on-scroll-down": "~/.config/waybar/scripts/click.sh --scroll pulseaudio swayosd-client --output-volume lower"
@@ -249,8 +256,8 @@
         "exec": "~/.config/waybar/scripts/mic.sh",
         "return-type": "json",
         "format": "{}",
-        // Click: pick the mic (scripts/bar-menu.sh). Right-click: mute.
-        "on-click": "~/.config/waybar/scripts/click.sh custom-mic ~/.config/waybar/scripts/bar-menu.sh in",
+        // Click: the mic level and mics (desk menu in). Right-click: mute.
+        "on-click": "~/.config/waybar/scripts/click.sh custom-mic ~/.config/waybar/scripts/desk menu in",
         "on-click-right": "~/.config/waybar/scripts/click.sh custom-mic swayosd-client --input-volume mute-toggle",
         "on-scroll-up": "~/.config/waybar/scripts/click.sh --scroll custom-mic swayosd-client --input-volume raise",
         "on-scroll-down": "~/.config/waybar/scripts/click.sh --scroll custom-mic swayosd-client --input-volume lower"

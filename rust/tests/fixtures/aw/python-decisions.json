@@ -1,0 +1,577 @@
+[
+ {
+  "name": "nothing playing",
+  "windows": [
+   [
+    10,
+    "eDP-1"
+   ],
+   [
+    11,
+    "eDP-1"
+   ],
+   [
+    12,
+    "eDP-1"
+   ],
+   [
+    16,
+    "eDP-1"
+   ],
+   [
+    13,
+    "HEADLESS-1"
+   ],
+   [
+    14,
+    "HEADLESS-1"
+   ]
+  ],
+  "window": {
+   "app": "kitty",
+   "title": "~/src ✳ claude ✳"
+  },
+  "playing": [
+   13
+  ],
+  "unmatched": [],
+  "afk": "not-afk",
+  "media": {
+   "app": "mpv",
+   "title": "movie.mkv",
+   "output": "HEADLESS-1",
+   "visible": true
+  }
+ },
+ {
+  "name": "nothing playing, idle",
+  "windows": [
+   [
+    10,
+    "eDP-1"
+   ],
+   [
+    11,
+    "eDP-1"
+   ],
+   [
+    12,
+    "eDP-1"
+   ],
+   [
+    16,
+    "eDP-1"
+   ],
+   [
+    13,
+    "HEADLESS-1"
+   ],
+   [
+    14,
+    "HEADLESS-1"
+   ]
+  ],
+  "window": {
+   "app": "kitty",
+   "title": "~/src ✳ claude ✳"
+  },
+  "playing": [
+   13
+  ],
+  "unmatched": [],
+  "afk": "afk",
+  "media": {
+   "app": "mpv",
+   "title": "movie.mkv",
+   "output": "HEADLESS-1",
+   "visible": true
+  }
+ },
+ {
+  "name": "a browser's child process plays",
+  "windows": [
+   [
+    10,
+    "eDP-1"
+   ],
+   [
+    11,
+    "eDP-1"
+   ],
+   [
+    12,
+    "eDP-1"
+   ],
+   [
+    16,
+    "eDP-1"
+   ],
+   [
+    13,
+    "HEADLESS-1"
+   ],
+   [
+    14,
+    "HEADLESS-1"
+   ]
+  ],
+  "window": {
+   "app": "kitty",
+   "title": "~/src ✳ claude ✳"
+  },
+  "playing": [
+   11,
+   13
+  ],
+  "unmatched": [],
+  "afk": "afk",
+  "media": {
+   "app": "Google-chrome",
+   "title": "Video - Chrome",
+   "output": "eDP-1",
+   "visible": true
+  }
+ },
+ {
+  "name": "a hidden app by name",
+  "windows": [
+   [
+    10,
+    "eDP-1"
+   ],
+   [
+    11,
+    "eDP-1"
+   ],
+   [
+    12,
+    "eDP-1"
+   ],
+   [
+    16,
+    "eDP-1"
+   ],
+   [
+    13,
+    "HEADLESS-1"
+   ],
+   [
+    14,
+    "HEADLESS-1"
+   ]
+  ],
+  "window": {
+   "app": "kitty",
+   "title": "~/src ✳ claude ✳"
+  },
+  "playing": [
+   12,
+   13
+  ],
+  "unmatched": [],
+  "afk": "not-afk",
+  "media": {
+   "app": "mpv",
+   "title": "movie.mkv",
+   "output": "HEADLESS-1",
+   "visible": true
+  }
+ },
+ {
+  "name": "the focused app plays, idle",
+  "windows": [
+   [
+    10,
+    "eDP-1"
+   ],
+   [
+    11,
+    "eDP-1"
+   ],
+   [
+    12,
+    "eDP-1"
+   ],
+   [
+    16,
+    "eDP-1"
+   ],
+   [
+    13,
+    "HEADLESS-1"
+   ],
+   [
+    14,
+    "HEADLESS-1"
+   ]
+  ],
+  "window": {
+   "app": "kitty",
+   "title": "~/src ✳ claude ✳"
+  },
+  "playing": [
+   10,
+   13
+  ],
+  "unmatched": [],
+  "afk": "not-afk",
+  "media": {
+   "app": "mpv",
+   "title": "movie.mkv",
+   "output": "HEADLESS-1",
+   "visible": true
+  }
+ },
+ {
+  "name": "no window for it",
+  "windows": [
+   [
+    10,
+    "eDP-1"
+   ],
+   [
+    11,
+    "eDP-1"
+   ],
+   [
+    12,
+    "eDP-1"
+   ],
+   [
+    16,
+    "eDP-1"
+   ],
+   [
+    13,
+    "HEADLESS-1"
+   ],
+   [
+    14,
+    "HEADLESS-1"
+   ]
+  ],
+  "window": {
+   "app": "kitty",
+   "title": "~/src ✳ claude ✳"
+  },
+  "playing": [
+   13
+  ],
+  "unmatched": [
+   "Rhythmbox"
+  ],
+  "afk": "not-afk",
+  "media": {
+   "app": "mpv",
+   "title": "movie.mkv",
+   "output": "HEADLESS-1",
+   "visible": true
+  }
+ },
+ {
+  "name": "no pid, no name",
+  "windows": [
+   [
+    10,
+    "eDP-1"
+   ],
+   [
+    11,
+    "eDP-1"
+   ],
+   [
+    12,
+    "eDP-1"
+   ],
+   [
+    16,
+    "eDP-1"
+   ],
+   [
+    13,
+    "HEADLESS-1"
+   ],
+   [
+    14,
+    "HEADLESS-1"
+   ]
+  ],
+  "window": {
+   "app": "kitty",
+   "title": "~/src ✳ claude ✳"
+  },
+  "playing": [
+   13
+  ],
+  "unmatched": [],
+  "afk": "not-afk",
+  "media": {
+   "app": "mpv",
+   "title": "movie.mkv",
+   "output": "HEADLESS-1",
+   "visible": true
+  }
+ },
+ {
+  "name": "a name two apps share",
+  "windows": [
+   [
+    10,
+    "eDP-1"
+   ],
+   [
+    11,
+    "eDP-1"
+   ],
+   [
+    12,
+    "eDP-1"
+   ],
+   [
+    16,
+    "eDP-1"
+   ],
+   [
+    13,
+    "HEADLESS-1"
+   ],
+   [
+    14,
+    "HEADLESS-1"
+   ]
+  ],
+  "window": {
+   "app": "kitty",
+   "title": "~/src ✳ claude ✳"
+  },
+  "playing": [
+   11,
+   13
+  ],
+  "unmatched": [],
+  "afk": "afk",
+  "media": {
+   "app": "Google-chrome",
+   "title": "Video - Chrome",
+   "output": "eDP-1",
+   "visible": true
+  }
+ },
+ {
+  "name": "focus on the playing window",
+  "windows": [
+   [
+    10,
+    "eDP-1"
+   ],
+   [
+    11,
+    "eDP-1"
+   ],
+   [
+    12,
+    "eDP-1"
+   ],
+   [
+    16,
+    "eDP-1"
+   ],
+   [
+    13,
+    "HEADLESS-1"
+   ],
+   [
+    14,
+    "HEADLESS-1"
+   ]
+  ],
+  "window": {
+   "app": "mpv",
+   "title": "movie.mkv"
+  },
+  "playing": [
+   13
+  ],
+  "unmatched": [],
+  "afk": "not-afk",
+  "media": null
+ },
+ {
+  "name": "several, hidden and visible",
+  "windows": [
+   [
+    10,
+    "eDP-1"
+   ],
+   [
+    11,
+    "eDP-1"
+   ],
+   [
+    12,
+    "eDP-1"
+   ],
+   [
+    16,
+    "eDP-1"
+   ],
+   [
+    13,
+    "HEADLESS-1"
+   ],
+   [
+    14,
+    "HEADLESS-1"
+   ]
+  ],
+  "window": {
+   "app": "kitty",
+   "title": "~/src ✳ claude ✳"
+  },
+  "playing": [
+   13,
+   14
+  ],
+  "unmatched": [
+   "Rhythmbox"
+  ],
+  "afk": "not-afk",
+  "media": {
+   "app": "mpv",
+   "title": "movie.mkv",
+   "output": "HEADLESS-1",
+   "visible": true
+  }
+ },
+ {
+  "name": "nothing focused",
+  "windows": [
+   [
+    10,
+    "eDP-1"
+   ],
+   [
+    11,
+    "eDP-1"
+   ],
+   [
+    12,
+    "eDP-1"
+   ],
+   [
+    16,
+    "eDP-1"
+   ],
+   [
+    13,
+    "HEADLESS-1"
+   ],
+   [
+    14,
+    "HEADLESS-1"
+   ]
+  ],
+  "window": null,
+  "playing": [
+   13
+  ],
+  "unmatched": [
+   "Rhythmbox"
+  ],
+  "afk": "afk",
+  "media": {
+   "app": "mpv",
+   "title": "movie.mkv",
+   "output": "HEADLESS-1",
+   "visible": true
+  }
+ },
+ {
+  "name": "only a stream with no window",
+  "windows": [
+   [
+    10,
+    "eDP-1"
+   ],
+   [
+    11,
+    "eDP-1"
+   ],
+   [
+    12,
+    "eDP-1"
+   ],
+   [
+    16,
+    "eDP-1"
+   ],
+   [
+    13,
+    "HEADLESS-1"
+   ],
+   [
+    14,
+    "HEADLESS-1"
+   ]
+  ],
+  "window": {
+   "app": "kitty",
+   "title": "~/src ✳ claude ✳"
+  },
+  "playing": [],
+  "unmatched": [
+   "Rhythmbox"
+  ],
+  "afk": "afk",
+  "media": {
+   "app": "Rhythmbox",
+   "title": "",
+   "output": "",
+   "visible": false
+  }
+ },
+ {
+  "name": "a hidden app alone",
+  "windows": [
+   [
+    10,
+    "eDP-1"
+   ],
+   [
+    11,
+    "eDP-1"
+   ],
+   [
+    12,
+    "eDP-1"
+   ],
+   [
+    16,
+    "eDP-1"
+   ],
+   [
+    13,
+    "HEADLESS-1"
+   ],
+   [
+    14,
+    "HEADLESS-1"
+   ]
+  ],
+  "window": {
+   "app": "kitty",
+   "title": "~/src ✳ claude ✳"
+  },
+  "playing": [
+   12
+  ],
+  "unmatched": [],
+  "afk": "not-afk",
+  "media": {
+   "app": "Spotify",
+   "title": "Song",
+   "output": "eDP-1",
+   "visible": false
+  }
+ }
+]
