@@ -173,10 +173,6 @@ not saved in sway's config. That way "Show only on the external screen"
 turns the laptop panel off only while that screen is plugged in. When you
 unplug it, the panel comes back on, so you're never left with no screen.
 
-**HDMI port** (hybrid laptops only, where the HDMI port is wired to the
-NVIDIA card): off from the next login, so the NVIDIA card can sleep; CUDA
-programs still use it. See [displays](multi-monitor.md#hdmi-port-switch-let-the-nvidia-card-sleep).
-
 **Duplicate** uses `wl-mirror` (`sudo dnf install wl-mirror`), because sway
 can't show one output on two screens. It runs a fullscreen copy of screen 1
 (the laptop panel) on each other screen, scaled to fit with black bars if
