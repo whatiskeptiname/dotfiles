@@ -115,7 +115,8 @@ make_links() {
     link "$REPO/rofi/spotlight.rasi" "$c/rofi/spotlight.rasi"
     link "$REPO/swaync/config.json" "$c/swaync/config.json"
     link /tmp/swaync-runtime.css "$c/swaync/style.css"   # built by burn-in.sh each start
-    has_nvidia && link "$REPO/swaync/systemd/no-nvidia.conf" "$c/systemd/user/swaync.service.d/no-nvidia.conf"
+    # AMD beside NVIDIA: the drop-in names AMD's Vulkan driver
+    [[ $("$REPO/sway/scripts/vk-driver.sh") == */radeon_icd.* ]] && link "$REPO/swaync/systemd/no-nvidia.conf" "$c/systemd/user/swaync.service.d/no-nvidia.conf"
     link "$REPO/cava/config" "$c/cava/config"
     link "$REPO/starship/starship.toml" "$c/starship.toml"
     for f in "$REPO"/icons/*.svg; do link "$f" "$HOME/.local/share/icons/hicolor/scalable/status/$(basename "$f")"; done

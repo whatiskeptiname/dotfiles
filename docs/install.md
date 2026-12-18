@@ -123,7 +123,7 @@ ln -s ~/Documents/self/dotfiles/rofi/spotlight.rasi ~/.config/rofi/spotlight.ras
 mkdir -p ~/.config/swaync
 ln -s ~/Documents/self/dotfiles/swaync/config.json  ~/.config/swaync/config.json
 ln -s /tmp/swaync-runtime.css                       ~/.config/swaync/style.css
-# With an NVIDIA card beside the AMD one: keeps swaync off it (~100 MB less memory)
+# With an NVIDIA card beside the AMD one: keeps swaync off that card (~100 MB less memory)
 mkdir -p ~/.config/systemd/user/swaync.service.d
 ln -s ~/Documents/self/dotfiles/swaync/systemd/no-nvidia.conf ~/.config/systemd/user/swaync.service.d/no-nvidia.conf
 systemctl --user daemon-reload
@@ -140,6 +140,8 @@ on later reloads it only reloads its stylesheet, so notifications are kept.
 The volume/brightness/mic popups (swayosd) match the menus too: `burn-in.sh`
 builds `/tmp/swayosd-runtime.css` from `swayosd/style.css` and restarts
 `swayosd-server` with it (`sway/scripts/osd-start.sh`); no link needed.
+Beside an NVIDIA card it gets only the other GPU's Vulkan driver, like swaync
+(see [displays](multi-monitor.md#which-gpu-draws-what)).
 The window switcher's look is `rofi/switcher.rasi` (over `spotlight.rasi`),
 found next to `window-switcher.sh`.
 

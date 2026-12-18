@@ -25,7 +25,7 @@ which can live anywhere.
 
 Hardware-specific parts are applied only where they fit: `sway/environment`
 (a hybrid laptop, other GPU as card1, NVIDIA as card0) and the swaync
-drop-in (any NVIDIA card). Details: `docs/install.md`, `docs/multi-monitor.md`.
+drop-in (AMD beside NVIDIA). Details: `docs/install.md`, `docs/multi-monitor.md`.
 
 ## Layout
 

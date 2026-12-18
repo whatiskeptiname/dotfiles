@@ -30,6 +30,22 @@ automatically pick up the external monitor — no custom session entry needed.
 > **Do not** set `WLR_DRM_DEVICES` in `~/.config/environment.d/` — it applies
 > to all user systemd services and will cause a login loop if sway fails to start.
 
+### Which GPU draws what
+
+sway draws everything on the AMD GPU (card1, first in `WLR_DRM_DEVICES`) and
+opens the NVIDIA one only to drive the HDMI port. Apps use the AMD GPU unless
+told otherwise. The bar and its menus and panels draw without a GPU. GTK 4
+programs that keep running would load NVIDIA's Vulkan driver too, which keeps
+that card awake (its fine-grained power management can otherwise turn it off),
+so two of them get only the other GPU's driver:
+
+- the notification daemon, by the swaync drop-in (`swaync/systemd/no-nvidia.conf`)
+- the volume/brightness popup, by `sway/scripts/osd-start.sh`, which asks
+  `sway/scripts/vk-driver.sh` for the AMD or Intel driver: 83 MB instead of 184
+
+`cat /sys/bus/pci/devices/0000:01:00.0/power/runtime_status` shows whether
+the NVIDIA card is `active` or `suspended`.
+
 ### Default output lines (1080p external)
 
 | Output | Resolution | Refresh | Position | Scale |
