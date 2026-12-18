@@ -17,9 +17,13 @@ else
     ON_BATTERY=false ON_CHARGER=true
 fi
 
-"$here/stop-own.sh" swayidle   # this session's, not another login's
+# The swayidle this script started last time (sway runs it on every
+# reload), told by its dim command: not another login's, nor the one the
+# usage tracker (desk aw-watcher) runs, which would end the tracker.
+DIM='brightnessctl -s set 1%'
+"$here/stop-own.sh" --with "$DIM" swayidle
 exec swayidle -w \
-    timeout 180 'brightnessctl -s set 1%' resume 'brightnessctl -r' \
+    timeout 180 "$DIM" resume 'brightnessctl -r' \
     timeout 600 "$ON_BATTERY && systemctl suspend" \
     timeout 1140 "$ON_CHARGER && $HOME/.config/sway/scripts/lock.sh" \
     timeout 1142 "$ON_CHARGER && swaymsg 'output * power off'" resume 'swaymsg "output * power on"' \
