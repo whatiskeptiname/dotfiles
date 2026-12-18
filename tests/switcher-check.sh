@@ -1,0 +1,59 @@
+#!/bin/bash
+# Checks the Mod+Tab switcher's list (window-switcher.sh --list) from a fake
+# sway tree: windows most recently used first (sway's focus order, across
+# workspaces and floating windows), each with its app's icon (from the
+# app's .desktop file: by file name or StartupWMClass, symlinks too),
+# title, app name (the file's Name) and workspace.
+# Usage: tests/switcher-check.sh   → "ok switcher" or FAIL
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(dirname "$here")
+d=$(mktemp -d "${TMPDIR:-/tmp}/switcher-check.XXXXXX")
+trap 'rm -rf "$d"' EXIT
+mkdir -p "$d/data/applications"
+# Foo's entry is a symlink, as flatpak exports them.
+mkdir -p "$d/flatpak"
+printf '[Desktop Entry]\nName=Foo App\nIcon=foo-icon\nStartupWMClass=FooApp\n' > "$d/flatpak/org.example.Foo.desktop"
+ln -s "$d/flatpak/org.example.Foo.desktop" "$d/data/applications/org.example.Foo.desktop"
+printf '[Desktop Entry]\nName=Bar\nIcon=bar-icon\n' > "$d/data/applications/bar.desktop"
+# Workspace 1 (focused last) holds "bar" (most recent) and a floating "FooApp";
+# workspace 2 holds "baz" (no desktop file: the app id stands in).
+cat > "$d/tree.json" <<'JSON'
+{"id":1,"type":"root","focus":[10],"nodes":[
+ {"id":10,"type":"output","name":"eDP-1","focus":[21,22],"nodes":[
+   {"id":21,"type":"workspace","name":"1","focus":[101,102],"nodes":[
+      {"id":101,"type":"con","pid":5,"app_id":"bar","name":"Bar & <b>window</b>","nodes":[],"floating_nodes":[],"focus":[]}],
+    "floating_nodes":[
+      {"id":102,"type":"floating_con","pid":6,"app_id":null,"window_properties":{"class":"FooApp"},"name":"Foo window","nodes":[],"floating_nodes":[],"focus":[]}]},
+   {"id":22,"type":"workspace","name":"2","focus":[103],"nodes":[
+      {"id":103,"type":"con","pid":7,"app_id":"baz","name":"Baz window","nodes":[],"floating_nodes":[],"focus":[]}],
+    "floating_nodes":[]}],
+  "floating_nodes":[]}],
+ "floating_nodes":[]}
+JSON
+out=$(SWAY_TREE="$d/tree.json" XDG_DATA_HOME="$d/none" XDG_DATA_DIRS="$d/data" \
+      "$repo/sway/scripts/window-switcher.sh" --list)
+want=$(printf '%s\n' \
+  $'101\tbar-icon\tBar &amp; &lt;b&gt;window&lt;/b&gt;\tBar\t1' \
+  $'102\tfoo-icon\tFoo window\tFoo App\t1' \
+  $'103\tbaz\tBaz window\tbaz\t2')
+if [ "$out" != "$want" ]; then
+    echo "FAIL: window list"; echo "--- got:"; printf '%s\n' "$out"; echo "--- want:"; printf '%s\n' "$want"
+    exit 1
+fi
+# What rofi shows: the workspace first, as a badge (a filled circled
+# number in this boot's click colour, from the launcher's theme file; a
+# name or a number past 9 in bold), then the title, the app's name dimmed.
+echo '* { look: #111111; click: #abcdef; click-tint: #abcdef47; }' > "$d/ui-theme.rasi"
+cp "$d/tree.json" "$d/tree12.json"
+sed -i 's/"name":"2","focus":\[103\]/"name":"12","focus":[103]/' "$d/tree12.json"
+rows=$(SWAY_TREE="$d/tree12.json" UI_THEME="$d/ui-theme.rasi" XDG_DATA_HOME="$d/none" XDG_DATA_DIRS="$d/data" \
+       "$repo/sway/scripts/window-switcher.sh" --rows)
+want_rows=$(printf '%s\n' \
+  '<span foreground="#abcdef" size="large">󰲠</span>   Bar &amp; &lt;b&gt;window&lt;/b&gt;  <span alpha="55%">Bar</span>' \
+  '<span foreground="#abcdef" size="large">󰲠</span>   Foo window  <span alpha="55%">Foo App</span>' \
+  '<span foreground="#abcdef" weight="bold">12</span>   Baz window  <span alpha="55%">baz</span>')
+if [ "$rows" != "$want_rows" ]; then
+    echo "FAIL: rows"; echo "--- got:"; printf '%s\n' "$rows"; echo "--- want:"; printf '%s\n' "$want_rows"; exit 1
+fi
+echo "ok switcher"

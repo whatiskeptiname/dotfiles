@@ -96,6 +96,21 @@ Install swaync (notification center):
 sudo dnf install swaynotificationcenter
 ```
 
+Optional: SwayFX, a drop-in build of sway that adds rounded window corners,
+soft shadows (falling away from the bar, as if lit from it, so they flip
+when the bar does), dimmed unfocused windows, a short (160 ms) animation as
+windows open and close, and blur behind the bar and menus. The bar's menus
+and the pomodoro panel squeeze out of the bar on their own (a sliver at the
+bar's edge grows to full size, GTK CSS), fully opaque all along so the blur
+behind them never shows ahead of them; rofi has no animations.
+The config works on both; `sway/scripts/fx.sh` sends the extra settings only
+when SwayFX is running. It replaces sway, and takes effect at the next login:
+```bash
+sudo dnf copr enable swayfx/swayfx
+sudo dnf swap sway swayfx
+```
+To go back to plain sway: `sudo dnf swap swayfx sway`.
+
 Install cava (audio spectrum visualizer, feeds the waybar mpris cell):
 ```bash
 sudo dnf install cava
@@ -142,6 +157,11 @@ ln -s ~/Documents/self/dotfiles/sway/scripts/notify-osd.sh       ~/.config/sway/
 ln -s ~/Documents/self/dotfiles/sway/scripts/window-switcher.sh  ~/.config/sway/scripts/window-switcher.sh
 ln -s ~/Documents/self/dotfiles/sway/scripts/displays.py         ~/.config/sway/scripts/displays.py
 ln -s ~/Documents/self/dotfiles/sway/scripts/tablet.sh           ~/.config/sway/scripts/tablet.sh
+ln -s ~/Documents/self/dotfiles/sway/scripts/panels-start.sh     ~/.config/sway/scripts/panels-start.sh
+ln -s ~/Documents/self/dotfiles/sway/scripts/brightness.sh       ~/.config/sway/scripts/brightness.sh
+# The brightness popup's suns (sway/scripts/brightness.sh)
+mkdir -p ~/.local/share/icons/hicolor/scalable/status
+ln -s ~/Documents/self/dotfiles/icons/dotfiles-brightness-*-symbolic.svg ~/.local/share/icons/hicolor/scalable/status/
 chmod +x ~/Documents/self/dotfiles/sway/scripts/*.sh ~/Documents/self/dotfiles/sway/scripts/*.py
 ```
 
@@ -163,6 +183,31 @@ ln -s ~/Documents/self/dotfiles/waybar/scripts      ~/.config/waybar/scripts
 
 `colors/` and `scripts/` are linked as whole directories, so new waybar scripts
 need no extra symlink.
+
+Launcher (rofi) and notifications (swaync), in the same style as the bar:
+
+```bash
+mkdir -p ~/.config/rofi
+ln -s ~/Documents/self/dotfiles/rofi/config.rasi    ~/.config/rofi/config.rasi
+ln -s ~/Documents/self/dotfiles/rofi/spotlight.rasi ~/.config/rofi/spotlight.rasi
+mkdir -p ~/.config/swaync
+ln -s ~/Documents/self/dotfiles/swaync/config.json  ~/.config/swaync/config.json
+ln -s /tmp/swaync-runtime.css                       ~/.config/swaync/style.css
+```
+
+Their colours follow the bar's, which change every boot: `burn-in.sh` writes
+them to `~/.cache/ui-theme.rasi` for rofi, and builds swaync's stylesheet
+(`/tmp/swaync-runtime.css`, from `swaync/style.css`; the `style.css` link
+above points at it). swaync is started on demand through D-Bus, or by
+`burn-in.sh` (`sway/scripts/swaync-start.sh`) if nothing has started it yet;
+on later reloads it only reloads its stylesheet, so notifications are kept.
+`sway/config` doesn't start swaync.
+
+The volume/brightness/mic popups (swayosd) match the menus too: `burn-in.sh`
+builds `/tmp/swayosd-runtime.css` from `swayosd/style.css` and restarts
+`swayosd-server` with it (`sway/scripts/osd-start.sh`); no link needed.
+The window switcher's look is `rofi/switcher.rasi` (over `spotlight.rasi`),
+found next to `window-switcher.sh`.
 
 ### 6. Symlink starship config
 
@@ -245,13 +290,13 @@ Log out and select **Sway** from your display manager, or run `sway` from a TTY.
 |-----|--------|
 | `Mod+Return` | Terminal (kitty) |
 | `Mod+d` | App launcher (rofi) |
-| `Mod+Tab` | Window switcher (rofi) |
+| `Mod+Tab` | Window switcher: most recent first, the previous window preselected (rofi) |
 | `Mod+c` | Google Chrome |
 | `Mod+p` | VS Code |
 | `Mod+o` | File manager (Thunar) |
 | `Mod+n` | Toggle notification center (swaync) |
 | `Mod+Shift+n` | Toggle focus mode (mute all notifications / DND) |
-| `Mod+Shift+p` | Display settings: arrange screens, resolution, refresh rate, scale, orientation |
+| `Mod+Shift+p` | Display settings: arrange screens, resolution, refresh rate, scale, orientation (again: close it) |
 | `Mod+Shift+s` | Screenshot — select region → annotate (grim+slurp+swappy) |
 | `Mod+Escape` | Lock the screen |
 | `Mod+Shift+Delete` | Power menu (rofi) |
@@ -262,8 +307,8 @@ Log out and select **Sway** from your display manager, or run `sway` from a TTY.
 | `XF86AudioLowerVolume` | Volume down 5% (swayosd) |
 | `XF86AudioMute` | Toggle mute (swayosd) |
 | `XF86AudioMicMute` | Toggle mic mute (swayosd) |
-| `XF86MonBrightnessUp` | Brightness up 5% (swayosd) |
-| `XF86MonBrightnessDown` | Brightness down 5% (swayosd) |
+| `XF86MonBrightnessUp` | Brightness up 5% (`brightness.sh`, swayosd popup) |
+| `XF86MonBrightnessDown` | Brightness down 5%, never below 1% (`brightness.sh`, swayosd popup) |
 
 ### Power menu (`Mod+Shift+Delete`)
 Lock · Shutdown · Reboot · Suspend · Exit Sway
@@ -276,25 +321,31 @@ Lock · Shutdown · Reboot · Suspend · Exit Sway
 Runs on every sway start/reload and randomizes:
 - **Wallpaper** — picks randomly from `wallpapers/` (the openly licensed ones from KDE and GNOME are credited in `wallpapers/CREDITS.md`)
 - **Waybar position** — top or bottom
-- **Module layout** — the clock (with the pomodoro timer) always sits alone in the
-  center (pixel-centered on the bar); read-only sensors (cpu, memory, gpu, disk, battery) group
-  with the workspace switcher on one side, while things you interact with (volume,
-  brightness, mic, media transport, notification, tray) group on the other — which
-  physical side gets which group flips each boot. Workspaces and tray are always
-  the outermost module on their side; the rest of each group, including media, is
-  always the one closest to the clock. Sensors are shuffled within their group for
-  extra pixel variation; media/notification/tray always keep their fixed order.
-- **Accent colors** — a two-hue gradient theme: one hue for the sensor side, a
-  second hue 140° away for the control side, each rendered as a lightness sweep
-  from darker at the edge to lighter toward the clock. The clock takes the hue
-  exactly between the two. The hue pair rotates from a fixed pool each boot
-  (rotate-before-repeat, so all pairs cycle before any repeat).
-- **Window border color** — matches the clock's blended accent color
+- **Module layout** — six frosted pills, one per kind of thing: workspaces,
+  system (cpu, memory, gpu, disk, battery), the clock (with the pomodoro timer,
+  always centred), media, controls (volume, mic, brightness, notifications) and
+  the tray. The things you only look at sit on one side, the things you click
+  on the other, and which physical side gets which flips each boot. Workspaces
+  and tray are always outermost, media always next to the clock. The system
+  and controls pills shuffle their order (volume and mic stay together).
+- **Colors** — two per boot: one for the icons of things you look at, one
+  140° around the colour wheel for things you click; the clock takes the hue
+  between the two. The pair rotates from a fixed pool (all pairs cycle before
+  any repeats). The launcher, notifications, menus and the focused window's
+  outline use the same colours. On the bar each cell's icon is its own shade
+  of its side's colour, a few degrees of hue from its neighbours, and sits on
+  its own faint tile in the pill, so cells are easy to tell apart. Every
+  cell keeps one width as its value changes (tabular digits, padded numbers,
+  fixed-width icons), and tooltips say what the cell shows and what a click,
+  right-click or scroll does. They show after about a second of hovering, so
+  passing over the bar doesn't set them off: GTK 3's fixed 0.5 s, then the
+  bar's CSS keeps them invisible another 0.5 s and fades them in
+  (`tests/tooltip-delay-check.sh`).
 
 ### Clock & Pomodoro (waybar, center — `waybar/scripts/pomodoro.sh`)
 One cell is both the clock and a pomodoro timer.
 - **Hover** — the month calendar, today underlined
-- **Left-click** — toggles the full date (`Thu, 2026-11-26 17∶47∶22`). While a
+- **Left-click** — toggles the full date (`Thu, 2026-11-26 · 17∶47∶22`). While a
   pomodoro runs, it swaps the countdown for the full date and time instead
 - **Right-click** — opens the pomodoro panel (`pomodoro-panel.py`, a GTK4
   layer-shell popup next to the bar): start / pause / resume, skip, reset, and the
@@ -395,6 +446,9 @@ Every change, moving a screen included, applies at once and asks "Keep these
 display settings?". Unless you keep it within 7 seconds, or if the window
 closes first, it goes back. Further changes in the meantime restart the 7
 seconds, and going back undoes all of them, to the settings you last kept.
+At the bottom, always in view, **Cancel** puts back the settings the window
+opened with (everything changed since, kept or not) and closes it; **Done**
+keeps them, a change still waiting included, and closes it.
 When a change shifts the screens (say one moves to the left of the laptop),
 the pointer stays on the window where you left it instead of landing on
 whatever is now under its old spot. Move the window by dragging any empty
@@ -485,16 +539,17 @@ Run by Claude Code's `Stop` and `Notification` hooks:
 ### Music Cell (waybar, beside the clock)
 Visible whenever a player is **Playing** or **Paused** — only disappears when fully stopped:
 - **Prev / next** — dedicated buttons, `playerctl previous`/`next`
-- **Now playing** — scrolling marquee (artist - title), icon swaps play/pause with real status
+- **Now playing** — scrolling marquee (artist - title), icon swaps play/pause with real status. The cell is a fixed 14 character slots wide (monospace, padded), so it never changes width with the title; wider scripts (CJK, emoji) are cut with an ellipsis
 - **Click the track name** — toggles play/pause (`playerctl play-pause`)
 - **Cava spectrum visualizer** — 8-bar rainbow histogram driven by real audio (`waybar/scripts/cava-viz.sh`, config in `cava/`)
 - Always the module closest to the clock, whichever physical side it lands on (see OLED Burn-in Prevention above)
 
 ### Notifications
-- **swayosd** — pill-style OSD overlay for volume/brightness/mic
-- Volume, mic, and brightness are also directly scroll/click-controllable on their waybar icons, not just via the `XF86` media keys — scroll raises/lowers, clicking the volume or mic icon opens a small menu to pick the output or mic (`waybar/scripts/bar-menu.py`; whatever is playing or recording moves to it, and a Mute switch mutes the active device, and "Sound settings" opens `pavucontrol`), right-clicking mutes. Clicking the brightness icon opens a brightness slider (drag, scroll or arrow keys; never below 1%). The menu stays running in the background (started from `sway/config`), so it opens instantly
+- **swayosd** — OSD for volume/brightness/mic, styled like the bar's menus (`swayosd/style.css`)
+- Volume, mic, and brightness are also directly scroll/click-controllable on their waybar icons, not just via the `XF86` media keys — scroll raises/lowers, clicking the volume or mic icon opens a small menu, under the icon, with a level slider at the top (like the brightness one; turning a muted device up unmutes it) and the list to pick the output or mic (`waybar/scripts/bar-menu.py`; whatever is playing or recording moves to it, and a Mute switch mutes the active device, and "Sound settings" opens `pavucontrol`), right-clicking mutes. Clicking the brightness icon opens a brightness slider (drag, scroll or arrow keys; never below 1%). Like the speaker's waves, the brightness sun shows the level: hollow when dim, longer rays in the middle, solid when bright; so do the slider's sun and the popup when you scroll or press the brightness keys (`sway/scripts/brightness.sh`: swayosd's own brightness popup has one fixed icon, so it sets the brightness itself and shows swayosd's custom popup with the suns in `icons/`). The menu stays running in the background (started from `sway/config`), so it opens instantly
 - The volume icon shows where sound is going: speakers (volume level), headphones, headset, HDMI/DisplayPort (monitor), portable speaker, car or phone, with a Bluetooth mark for Bluetooth devices and a crossed-out version when muted. Muted or at 0%, the cell is greyed out. Hovering shows the device name
-- Hovering a cell you can use (click or scroll) or a workspace number lifts it slightly with an elastic overshoot and lights it up; clicking a cell that does something makes it jump and bounce back, with a flash (workspace numbers jump while pressed). Display-only cells (memory, disk, CPU, visualizer) stay still. GTK's CSS has no transforms, so cells move by trading top and bottom margin within 6px of headroom (the bar is 36px, cells 30px). `waybar/scripts/click.sh` runs the click actions and plays the jump, since waybar has no pressed state for its cells
+- The workspaces pill lists every monitor's workspaces; with two or more monitors, those on another monitor than the bar's are drawn as little monitors (a hairline outline shaped like the other chips, on a tiny stand), and the one showing there is outlined in the accent, and filled like the active chip while your pointer (the focus) is on that monitor colour
+- Hovering a cell you can use (click or scroll) or a workspace number lifts it slightly with an elastic overshoot and lights it up; clicking a cell that does something presses it into the bar and springs it back up, with a flash and a ripple in its side's colour spreading from its edge (workspace numbers jump while pressed). Display-only cells (memory, disk, CPU, visualizer) stay still. GTK's CSS has no transforms, so cells move by trading top and bottom margin within 6px of headroom (the bar is 36px, cells 30px). `waybar/scripts/click.sh` runs the click actions and plays the jump, since waybar has no pressed state for its cells
 - The mic icon is always a mic, with a small badge at its lower right for the mic in use: laptop, headset, Bluetooth, webcam or USB mic. Like the volume cell it shows the level (updating as you scroll) and greys out at 0%; muted, it's crossed out and greyed (`waybar/scripts/mic.sh`). Most mics only report themselves as "Mic", so ones it can't tell apart (like a USB DAC cable with an inline mic) are named in the script's `KIND` list
 - **swaync** — full notification daemon + panel (`Mod+n`)
 - **Focus mode / DND** — `Mod+Shift+n` or right-click the waybar bell icon toggles Do Not Disturb; the icon switches to a crossed-out bell while muted
@@ -529,6 +584,16 @@ Lock screen (`sway/scripts/lock.sh`):
 - 3px bright red border box on urgent windows
 - Blinking workspace indicator in waybar
 
+### Google Meet
+- The meeting's own window (Chrome, titled "Meet - <meeting>") floats and is
+  sticky, so it stays in view on every workspace; a browser window with a
+  Meet tab stays tiled (`tests/meet-float-check.sh`)
+- Chrome gives that window no edges to drag, so it gets a 1px border of
+  sway's, like every floating window: resize it with Mod + right-drag
+  anywhere on the window (or drag that hairline)
+- It opens at 348x511 (350x513 with the border); a size you drag it to
+  stays, as sway applies the rule once per window
+
 ### Usage Tracking (`activitywatch/aw-watcher-sway.py`)
 Daily per-app time in the ActivityWatch dashboard (`http://localhost:5600`).
 Mainstream trackers (RescueTime, ActivityWatch's own watchers) count only the focused
@@ -555,6 +620,18 @@ dashboard's Activity view, top apps and categories work out of the box; backgrou
 media shows in the Timeline view.
 
 ---
+
+## Performance benchmark
+
+`bench/perf-bench.sh [-n RUNS] [-s SECONDS] [-o OUT.md] [REF...]` compares the
+CPU and memory cost of the bar, its scripts and the SwayFX effects between
+git refs (default: `main` and the current branch), in the hidden headless sway
+of `tests/nested-shot.sh`, so nothing runs on your desktop: idle, idle with
+effects, CPU per click and per scroll step. Each ref is unpacked with `git
+archive`, and its click script is pointed at the test bar, never the live one.
+Results so far are in `bench/results/`. The 2026-12-16 baseline is before the
+scripts move to Rust: most of the idle cost there is the bar starting scripts
+every second.
 
 ## Screen Sharing (Wayland / PipeWire)
 

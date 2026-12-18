@@ -29,7 +29,7 @@ overrides=$(for k in "${!KIND[@]}"; do printf '%s\t%s\n' "$k" "${KIND[$k]}"; don
 emit() {
     local def json
     def=$(pactl get-default-source 2>/dev/null)
-    json=$(pactl -f json list sources 2>/dev/null | jq -c --arg n "$def" --argjson kinds "$overrides" '
+    json=$(pactl -f json list sources 2>/dev/null | jq -c --arg n "$def" --arg click "${BAR_MIC:-${BAR_CLICK:-#c49cff}}" --argjson kinds "$overrides" '
         def badges: {
             laptop: "󰌢", headset: "󰋎", bluetooth: "󰂯",
             webcam: "󰖠", usb: "󰕓", share: "󱒃"
@@ -56,12 +56,17 @@ emit() {
                    elif $port == "analog-input-mic" then "headset"
                    else "laptop" end ) as $kind
             | ($s.volume | to_entries[0].value.value_percent // "?") as $vol
-            # Like the volume cell: the level after the icon, icon only when
-            # muted, greyed out (style.css) when muted or at 0%.
-            | { text: (cell($s.mute; badges[$kind]) + (if $s.mute then "" else " \($vol)" end)),
+            # Like the volume cell: the level after the icon, greyed out
+            # (style.css) when muted or at 0%.
+            # The icon in the bar colour for things you click (from burn-in.sh).
+            # The level stays while muted (greyed, like the volume cell), padded
+            # to a fixed width (see fig.sh); the icon font gives every glyph
+            # the same width. So muting leaves the cell its size.
+            | { text: ("<span color=\"\($click)\" font_family=\"CaskaydiaCove Nerd Font\">" + cell($s.mute; badges[$kind]) + "</span>"
+                       + " " + ("\u2007" * (4 - ($vol | length))) + $vol),
                 alt: $kind,
                 class: (if $s.mute then "muted" elif $vol == "0%" then "zero" else $kind end),
-                tooltip: "\($s.description | gsub("&"; "&amp;") | gsub("<"; "&lt;"))\n\(if $s.mute then "Muted" else "Mic: \($vol)" end)" }
+                tooltip: "\($s.description | gsub("&"; "&amp;") | gsub("<"; "&lt;"))\n\(if $s.mute then "Muted (\($vol))" else "Mic: \($vol)" end)\nClick: pick mic · Right-click: mute · Scroll: level" }
           end')
     # Written by this shell itself: once waybar is gone (it was restarted),
     # the write fails with SIGPIPE and the script ends instead of lingering.

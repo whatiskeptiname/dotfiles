@@ -27,14 +27,18 @@ exec_always gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita'
 
 # Windows Border
 # ── Tune these ──────────────────────────
-set $border_width  1
+set $border_width  2
+# Floating windows: a hairline (the focused one's is the accent colour, and a
+# thick line looks heavy around a small window). Mod + right-drag resizes
+# them from anywhere.
+set $floating_border_width  1
 set $gaps_inner    10
 set $gaps_outer    1
 # ────────────────────────────────────────
 
 font pango:CaskaydiaCove Nerd Font Propo 10
 default_border pixel $border_width
-default_floating_border normal $border_width
+default_floating_border normal $floating_border_width
 titlebar_padding 4 2
 
 gaps inner $gaps_inner
@@ -43,9 +47,12 @@ smart_gaps off
 smart_borders off
 
 # Colors:              border    background  text      indicator  child_border
-client.focused          #7aa2f7 #08080b #acb0d0 #7aa2f7 #7aa2f7
-client.focused_inactive #787c99 #08080b #787c99 #787c99 #2a2a3d
-client.unfocused        #08080b #08080b #787c99 #08080b #08080b
+# The focused window gets a thin outline in the bar's "click" colour
+# (burn-in.sh sets it per boot; this one is the default); the others get
+# none, and under SwayFX are dimmed instead (sway/scripts/fx.sh).
+client.focused          #c49cff   #161226 #ececf4 #c49cff   #c49cff
+client.focused_inactive #00000000 #161226 #787c99 #00000000 #00000000
+client.unfocused        #00000000 #161226 #787c99 #00000000 #00000000
 client.urgent           #ff0000 #3b0000 #ffffff  #ff0000 #ff0000
 
 # Thick red box around urgent windows
@@ -176,7 +183,10 @@ input type:touchpad {
     bindsym $mod+f fullscreen
 
     # Toggle the current focus between tiling and floating mode
-    bindsym $mod+Shift+space floating toggle
+    # Floating: the hairline border ($floating_border_width); tiled again:
+    # the usual one. (Sway gives the floating border only to windows that
+    # open floating.)
+    bindsym $mod+Shift+space floating toggle; [con_id=__focused__ floating] border pixel $floating_border_width; [con_id=__focused__ tiling] border pixel $border_width
 
     # Swap focus between the tiling area and the floating area
     bindsym $mod+space focus mode_toggle
@@ -232,8 +242,9 @@ bindsym --locked XF86AudioLowerVolume  exec swayosd-client --output-volume lower
 bindsym --locked XF86AudioMute         exec swayosd-client --output-volume mute-toggle
 bindsym --locked Prior                 exec sh -c 'wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle; wpctl get-volume @DEFAULT_AUDIO_SOURCE@ | grep -q MUTED && swayosd-client --custom-message "Mic Muted" --custom-icon microphone-sensitivity-muted || swayosd-client --custom-message "Mic Active" --custom-icon microphone-sensitivity-high'
 bindsym --locked XF86AudioMicMute      exec sh -c 'wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle; wpctl get-volume @DEFAULT_AUDIO_SOURCE@ | grep -q MUTED && swayosd-client --custom-message "Mic Muted" --custom-icon microphone-sensitivity-muted || swayosd-client --custom-message "Mic Active" --custom-icon microphone-sensitivity-high'
-bindsym --locked XF86MonBrightnessUp   exec swayosd-client --brightness raise
-bindsym --locked XF86MonBrightnessDown exec swayosd-client --brightness lower
+# brightness.sh: the popup's sun shows the level, like the bar's cell
+bindsym --locked XF86MonBrightnessUp   exec $HOME/.config/sway/scripts/brightness.sh raise
+bindsym --locked XF86MonBrightnessDown exec $HOME/.config/sway/scripts/brightness.sh lower
 
 # Screenshot
 bindsym $mod+Shift+s exec sh -c 'grim -g "$(slurp)" /tmp/screenshot.png && swappy -f /tmp/screenshot.png'
@@ -251,6 +262,15 @@ bindsym XF86Display exec $HOME/.config/sway/scripts/displays.py
 # "Keep" can't be left behind out of sight
 for_window [app_id="dotfiles.Displays"] floating enable, sticky enable
 
+# Google Meet's meeting window (Chrome, titled "Meet - <meeting>") floats and
+# stays in view on every workspace. Chrome gives it no edges to drag, so it
+# gets a border of sway's: drag that to resize it (or Mod + right-drag). A
+# browser window with a Meet tab ends in " - Google Chrome" and stays tiled.
+# Opens at 348x511 inside the border (350x513 with it), a size picked by hand. Matched on
+# title changes too, as Chrome names the window after it appears; sway runs
+# it once per window, so a size you drag it to stays.
+for_window [app_id="google-chrome" title="^Meet - (?!.* - Google Chrome$)"] floating enable, sticky enable, border pixel $floating_border_width, resize set 350 px 513 px
+
 # Lock the screen
 bindsym $mod+Escape exec $HOME/.config/sway/scripts/lock.sh
 
@@ -259,8 +279,8 @@ bindsym $mod+Shift+Delete exec $HOME/.config/sway/scripts/powermenu.sh
 
 # Autostart
 exec copyq            # clipboard manager (tray)
-exec_always sh -c 'pkill -x swaync; swaync'  # notification daemon
-exec swayosd-server   # OSD for volume/brightness
+# swaync (notification daemon) is started by burn-in.sh, with this boot's colours
+# swayosd-server (volume/brightness popups) is started by burn-in.sh, with this boot's colours
 # Track the active MPRIS player so bare `playerctl` doesn't read a stale
 # Stopped one. (No inline comments with commas: sway splits commands on them.)
 exec playerctld daemon
@@ -268,10 +288,9 @@ exec $HOME/.config/sway/scripts/charger-sound.sh  # sound on charger plug/unplug
 # Low-battery alerts (shown even in DND) and auto-sleep at 5%.
 exec $HOME/.config/sway/scripts/battery-alert.sh
 # The bar's output/mic menus and brightness slider (click the volume, mic or
-# brightness icon), kept running so they open instantly.
-exec $HOME/.config/waybar/scripts/bar-menu.py --daemon
-# The pomodoro panel (right-click the clock), kept running for the same reason.
-exec $HOME/.config/waybar/scripts/pomodoro-panel.py --daemon
+# brightness icon) and the pomodoro panel (right-click the clock), kept
+# running so they open instantly; restarted on reload to pick up changes.
+exec_always $HOME/.config/sway/scripts/panels-start.sh
 # Keeps "Show only on ..." as screens are plugged in or out and offers the
 # display settings when a new one is connected.
 exec $HOME/.config/sway/scripts/displays.py --watch

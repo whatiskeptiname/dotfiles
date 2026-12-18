@@ -24,7 +24,7 @@ cell=$1
 shift
 "$@" &
 
-css=/tmp/waybar-runtime.css   # written by sway/scripts/burn-in.sh
+css=${WAYBAR_RUNTIME_CSS:-/tmp/waybar-runtime.css}   # written by sway/scripts/burn-in.sh (tests: another file)
 [ -f "$css" ] || exit 0
 
 # Only the bar on the focused output (focus follows the mouse: the one
@@ -33,8 +33,8 @@ output=$(swaymsg -t get_outputs -r 2>/dev/null | jq -r '.[] | select(.focused) |
 sel="${output:+window#waybar.$output }#$cell"
 
 if [ "$fx" = jump ]; then
-    rule=$'\n'"$sel { animation: click-jump 450ms ease-out; } /* click-jump */"
-    hold=0.5
+    rule=$'\n'"$sel { animation: click-jump 500ms ease-out; } /* click-jump */"
+    hold=0.55
     kind=click-jump
 else
     rule=$'\n'"$sel { animation: scroll-pulse-a 220ms ease-out; } /* scroll-pulse */"

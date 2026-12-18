@@ -41,7 +41,10 @@ for h in /sys/class/hwmon/hwmon*; do
     break
 done
 
-text="${total}%${temp:+ ${temp}°C}"
+# Temperature dimmed: the reading that matters is the usage.
+# Fixed-width numbers (fig.sh), so the cell keeps its size.
+. "$(dirname "$0")/fig.sh"
+text="$(fig_pad "$total" 3)%${temp:+ <span alpha='55%'>$(fig_pad "$temp" 2)°C</span>}"
 class=
 [ -n "$temp" ] && (( temp >= CRITICAL )) && class=critical
 

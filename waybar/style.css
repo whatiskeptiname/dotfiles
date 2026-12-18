@@ -1,7 +1,20 @@
 @import "colors/colors.dark.css";
 
+/* Six frosted pills (config.jsonc groups) floating over the frosted strip
+   burn-in.sh paints under the bar. */
+@define-color text      #ececf4;
+@define-color pill-bg   rgba(22, 18, 38, 0.50);
+@define-color hairline  rgba(255, 255, 255, 0.10);
+@define-color hover-bg  rgba(255, 255, 255, 0.12);
+
+/* Adwaita Sans for text; the Nerd Font fills in the icons. Tabular
+   figures: every digit the same width, so with values padded to a fixed
+   number of places (scripts/fig.sh, config.jsonc) cells keep their size
+   as the numbers change. */
 * {
-    font-family: 'CaskaydiaCove Nerd Font Propo';
+    font-family: 'Adwaita Sans', 'CaskaydiaCove Nerd Font Propo';
+    font-size: 13px;
+    font-feature-settings: "tnum";
     border: none;
     border-radius: 0;
     min-height: 0;
@@ -11,96 +24,123 @@
 }
 
 #waybar {
-    font-weight: 700;
+    font-weight: 600;
     background: transparent;
-    font-size: 14px;
-    color: @fg;
+    color: @text;
 }
 
-#battery,
+/* Two colours, set per boot by burn-in.sh (@look, @click): icons of things
+   you look at and of things you click, each cell a few degrees of hue
+   from its neighbours (burn-in.sh fills the <span>s in config.jsonc, and
+   writes the notification cell's colour, which is all icon, after this
+   file). The media buttons take @click. */
+#custom-mpris-prev,
+#custom-mpris-next { color: @click; }
+
+/* The pills. Their margin comes from burn-in.sh: 8px toward the screen
+   edge and 4px toward the windows, flipped when the bar is at the bottom.
+   No padding: the space inside comes from the cells' own padding. No
+   outer shadow either: SwayFX blurs whatever isn't fully transparent, so
+   a soft shadow would turn into a blurred band around each pill. */
+#pill-ws, #pill-system, #pill-clock, #pill-controls {
+    min-height: 34px;
+    border-radius: 17px;
+    background: @pill-bg;
+    box-shadow: inset 0 0 0 1px @hairline;
+}
+
+/* Media and tray can be empty (nothing playing, no tray icons), and GTK
+   still draws a sliver for an empty rounded box. So these two pills are
+   painted on what's inside them, which disappears when empty: media on
+   its four parts (rounded at the outer ends, hairline only along the top
+   and bottom where they join), the tray on its icon box. */
+#pill-media > * {
+    min-height: 34px;
+    background: @pill-bg;
+    box-shadow: inset 0 1px @hairline, inset 0 -1px @hairline;
+}
+#pill-media > *:first-child {
+    border-radius: 17px 0 0 17px;
+    box-shadow: inset 0 1px @hairline, inset 0 -1px @hairline, inset 1px 0 @hairline;
+}
+#pill-media > *:last-child {
+    border-radius: 0 17px 17px 0;
+    box-shadow: inset 0 1px @hairline, inset 0 -1px @hairline, inset -1px 0 @hairline;
+}
+
+#tray {
+    min-height: 34px;
+    border-radius: 17px;
+    background: @pill-bg;
+    box-shadow: inset 0 0 0 1px @hairline;
+}
+
+/* Cells sit 4px inside their pill, top and bottom: the room they lift
+   into on hover. The hovered cell gets a soft rounded highlight. */
+#custom-cpu,
 #memory,
+#custom-gpu,
+#disk,
+#battery,
+#custom-pomodoro,
 #custom-mpris-prev,
 #custom-mpris-now,
 #custom-mpris-next,
 #custom-cava,
-#custom-cpu,
-#disk,
-#backlight,
 #pulseaudio,
 #custom-mic,
-#custom-pomodoro,
-#tray,
-#custom-gpu,
+#backlight,
 #custom-notification {
-    padding: 1px 8px;
-    /* 6px of headroom above every cell (the bar is 6px taller than the
-       cells, see "height" in config.jsonc): room for the hover lift. */
-    margin: 6px 2px 0 2px;
-    border-bottom: 2px solid transparent;
+    padding: 0 10px;
+    margin: 4px 0;
+    border-radius: 13px;
 }
 
-/* (The workspace buttons carry their own 6px of headroom, below, so they
-   can lift like the cells.) */
+/* Tiles */
+#custom-cpu,
+#memory,
+#custom-gpu,
+#disk,
+#battery,
+#pulseaudio,
+#custom-mic,
+#backlight,
+#custom-notification {
+    background-color: rgba(255, 255, 255, 0.05);
+    margin: 4px 2px;
+}
+/* With the pills' 2px padding, tiles sit 4px from the pill's edge and 4px
+   apart: concentric with its 17px corners (tiles 13px). */
+#pill-system,
+#pill-controls { padding: 0 2px; }
 
-#custom-cpu     { border-bottom-color: @green;  background: @vitals-bg; }
-#custom-gpu     { border-bottom-color: @green;  background: @vitals-bg; }
-#memory         { border-bottom-color: @blue;   background: @vitals-bg; }
-#disk           { border-bottom-color: @blue;   background: @vitals-bg; }
-#battery        { border-bottom-color: @fg;     background: @vitals-bg; }
-#backlight      { border-bottom-color: @yellow; background: @vitals-bg; }
-#pulseaudio     { border-bottom-color: @red; background: @vitals-bg; }
-#custom-mic     { border-bottom-color: @red; background: @vitals-bg; }
+#custom-pomodoro { padding: 0 14px; }
+#tray            { padding: 0 12px; }
 
-/* Silent output or mic, muted or at 0%: greyed out (the icon still shows the device). */
+/* Media: one pill of four cells, closer together, wider at the ends. */
+#custom-mpris-prev,
+#custom-mpris-now,
+#custom-mpris-next,
+#custom-cava {
+    font-size: 12px;
+    padding: 0 6px;
+}
+#custom-mpris-prev { padding-left: 12px; }
+#custom-cava       { padding-right: 12px; min-width: 20px; }
+
+/* Silent output or mic, muted or at 0%: greyed out (the icon still shows
+   the device). Faded rather than recoloured, since the icon carries its
+   own colour. */
 #pulseaudio.muted,
 #pulseaudio.zero,
 #custom-mic.muted,
-#custom-mic.zero { color: @inactive; }
-
-#custom-mpris-prev,
-#custom-mpris-now,
-#custom-mpris-next,
-#custom-cava {
-    background: @vitals-bg;
-    font-size: 12px;
-    padding: 1px 4px;
-    margin: 0;
-}
-
-#custom-mpris-prev,
-#custom-mpris-now,
-#custom-mpris-next,
-#custom-cava { border-bottom-color: @red; }
-
-/* Reimagined as one rounded pill — breaks from the bar's flat theme
-   deliberately, since this is the one "expressive" cell on the bar */
-#custom-mpris-prev {
-    border-top-left-radius: 12px;
-    border-bottom-left-radius: 12px;
-    padding-left: 10px;
-}
-
-#custom-cava {
-    border-top-right-radius: 12px;
-    border-bottom-right-radius: 12px;
-    padding-right: 10px;
-    min-width: 20px;
-}
-
-#tray           { border-bottom-color: transparent; background: @vitals-bg; }
-#custom-notification { border-bottom-color: @yellow; background: @vitals-bg; }
+#custom-mic.zero { opacity: 0.45; }
 
 #custom-notification.dnd-notification,
 #custom-notification.dnd-none,
 #custom-notification.dnd-inhibited-notification,
 #custom-notification.dnd-inhibited-none {
     color: @red;
-}
-
-#custom-pomodoro {
-    background: @module-bg;
-    padding: 1px 18px;
-    border-radius: 0;
 }
 
 /* Pomodoro states — idle is the plain clock and keeps the accent color */
@@ -120,7 +160,6 @@
 #memory.warning,
 #battery.warning {
     color: @yellow;
-    background: unset;
 }
 
 /* Low battery on battery power: the cell pulses red (critical = 15% or
@@ -141,25 +180,26 @@
     animation-direction: alternate;
 }
 
-/* Workspaces */
+/* Workspaces: numbers in their pill; the focused one sits in a chip. */
 #workspaces button {
-    color: @workspace-fg;
-    font-size: 14px;
-    border-radius: 100%;
-    padding: 0 2px;
-    margin: 6px 3px 0 3px;
+    color: alpha(@text, 0.55);
+    border-radius: 9px;
+    padding: 0 7px;
+    margin: 4px 1px;
 }
 
+#workspaces button:first-child { margin-left: 5px; }
+#workspaces button:last-child  { margin-right: 5px; }
+
 #workspaces button.focused {
-    color: @blue;
-    border-bottom: 2px solid @blue;
-    border-radius: 0;
+    color: #ffffff;
+    background: alpha(@look, 0.25);
 }
 
 @keyframes blink {
-    0%   { color: #f7768e; border-bottom-color: #f7768e; }
-    50%  { color: transparent; border-bottom-color: transparent; }
-    100% { color: #f7768e; border-bottom-color: #f7768e; }
+    0%   { color: #f7768e; }
+    50%  { color: transparent; }
+    100% { color: #f7768e; }
 }
 
 #workspaces button.urgent {
@@ -172,34 +212,47 @@
 /* Hover and click feedback, done with margins (GTK's CSS has no
    transforms). Only cells that do something (click or scroll) react, so a
    lift means "you can use this"; memory, disk, CPU and the visualizer stay
-   still. A cell moves up by trading top margin for bottom margin,
-   within the 6px of headroom above it. Hover: it lifts 3px with an elastic
-   overshoot and lights up. Click: it jumps the full 6px, bounces and lands
-   back in the lifted spot, with a flash. Waybar's cells have no pressed
-   state, so scripts/click.sh (which runs their click actions) adds a rule
-   playing click-jump for a moment. */
+   still. A cell moves up inside its pill by trading top margin for bottom
+   margin (rest 4px/4px). Hover: it lifts 2px with an elastic overshoot and
+   gets the highlight. Click: it jumps to the top, bounces and lands back in
+   the lifted spot, with a flash and a ripple. Waybar's cells have no
+   pressed state, so
+   scripts/click.sh (which runs their click actions) adds a rule playing
+   click-jump for a moment; scripts/bar_css.py holds a cell in the hover
+   spot while its panel is open (keep its numbers in step with these). */
 /* Each scroll step on a cell (volume, mic, brightness, pomodoro) pulses it
-   once in size: a 4px rim in the cell's own colour swells and fades, so the
-   cell seems to grow without moving its neighbours (a box-shadow takes no
-   space). Two identical copies so scripts/click.sh can restart it per step. */
+   once in size: a 4px rim swells and fades, so the cell seems to grow
+   without moving its neighbours (a box-shadow takes no space). Two
+   identical copies so scripts/click.sh can restart it per step. */
 @keyframes scroll-pulse-a {
-    0%   { box-shadow: 0 0 0 0 mix(@vitals-bg, @fg, 0.16); }
-    40%  { box-shadow: 0 0 0 4px mix(@vitals-bg, @fg, 0.16); }
-    100% { box-shadow: 0 0 0 0 mix(@vitals-bg, @fg, 0.16); }
+    0%   { box-shadow: 0 0 0 0 @hover-bg; }
+    40%  { box-shadow: 0 0 0 4px @hover-bg; }
+    100% { box-shadow: 0 0 0 0 @hover-bg; }
 }
 
 @keyframes scroll-pulse-b {
-    0%   { box-shadow: 0 0 0 0 mix(@vitals-bg, @fg, 0.16); }
-    40%  { box-shadow: 0 0 0 4px mix(@vitals-bg, @fg, 0.16); }
-    100% { box-shadow: 0 0 0 0 mix(@vitals-bg, @fg, 0.16); }
+    0%   { box-shadow: 0 0 0 0 @hover-bg; }
+    40%  { box-shadow: 0 0 0 4px @hover-bg; }
+    100% { box-shadow: 0 0 0 0 @hover-bg; }
 }
 
+/* A click presses the cell 2px into the bar (below where it rests) from the
+   very first frame (waybar takes ~0.1 s to restyle after click.sh's write,
+   so the press mustn't wait longer), holds it a moment, springs it up past
+   the lifted spot and lands it there, with a flash and a ripple in this
+   side's colour spreading from its edge (a box-shadow ring, which takes no
+   space). */
 @keyframes click-jump {
-    0%   { margin-top: 3px; margin-bottom: 3px; background-color: mix(@vitals-bg, @fg, 0.40); }
-    30%  { margin-top: 0;   margin-bottom: 6px; }
-    60%  { margin-top: 5px; margin-bottom: 1px; }
-    80%  { margin-top: 2px; margin-bottom: 4px; }
-    100% { margin-top: 3px; margin-bottom: 3px; background-color: mix(@vitals-bg, @fg, 0.16); }
+    0%   { margin-top: 6px; margin-bottom: 2px; background-color: rgba(255, 255, 255, 0.32);
+           box-shadow: 0 0 0 1px alpha(@click, 0.65); }
+    15%  { margin-top: 6px; margin-bottom: 2px;
+           box-shadow: 0 0 0 2px alpha(@click, 0.55); }
+    50%  { margin-top: 0; margin-bottom: 8px;
+           box-shadow: 0 0 0 5px alpha(@click, 0.22); }
+    75%  { margin-top: 3px; margin-bottom: 5px;
+           box-shadow: 0 0 0 7px alpha(@click, 0); }
+    100% { margin-top: 2px; margin-bottom: 6px; background-color: @hover-bg;
+           box-shadow: 0 0 0 7px alpha(@click, 0); }
 }
 
 #battery,
@@ -211,7 +264,8 @@
 #custom-mic,
 #custom-pomodoro,
 #custom-gpu,
-#custom-notification {
+#custom-notification,
+#workspaces button {
     transition: margin-top 70ms cubic-bezier(0.34, 1.56, 0.64, 1),
                 margin-bottom 70ms cubic-bezier(0.34, 1.56, 0.64, 1),
                 background-color 70ms ease-out, color 70ms ease-out;
@@ -226,43 +280,92 @@
 #custom-mic:hover,
 #custom-pomodoro:hover,
 #custom-gpu:hover,
-#custom-notification:hover {
-    margin-top: 3px;
-    margin-bottom: 3px;
-    background-color: mix(@vitals-bg, @fg, 0.16);
-}
-
-/* Workspace numbers: the same lift on hover. They're real buttons, so a
-   press holds them at the top of the jump and releasing drops them back to
-   the lifted spot with the same elastic bounce. */
-#workspaces button {
-    transition: margin-top 70ms cubic-bezier(0.34, 1.56, 0.64, 1),
-                margin-bottom 70ms cubic-bezier(0.34, 1.56, 0.64, 1),
-                background-color 70ms ease-out, color 70ms ease-out;
-}
-
+#custom-notification:hover,
 #workspaces button:hover {
-    margin-top: 3px;
-    margin-bottom: 3px;
-    background: alpha(@fg, 0.14);
-    color: @fg;
+    margin-top: 2px;
+    margin-bottom: 6px;
+    background-color: @hover-bg;
 }
 
+/* Workspace numbers are real buttons: a press holds them at the top of
+   the jump, and releasing drops them back with the same elastic bounce. */
 #workspaces button:active {
     margin-top: 0;
-    margin-bottom: 6px;
-    background: alpha(@fg, 0.28);
+    margin-bottom: 8px;
+    background-color: rgba(255, 255, 255, 0.28);
 }
+
+/* Workspaces on another monitor than this bar's (only with 2+ connected:
+   the bar lists every monitor's workspaces) are little monitors: a hairline
+   screen around the number shaped like the other chips (on its label: the
+   same width and corners, 3px shorter) on a small stand under it (the
+   button's background: a neck and a base). The one showing on that
+   monitor is outlined in the accent, and filled like the active chip
+   while the focus is on that monitor. Hover, press and focus fill the screen, not
+   the box around the stand. Here, after the hover, press and focused
+   rules: GTK doesn't count :not() towards a rule's weight, so these win
+   only by coming later. */
+#workspaces button:not(.current_output) {
+    color: alpha(@text, 0.45);
+    box-shadow: none;
+    padding: 0 0 3px 0;
+    background-image: linear-gradient(alpha(@text, 0.22), alpha(@text, 0.22)),
+                      linear-gradient(alpha(@text, 0.22), alpha(@text, 0.22));
+    background-size: 2px 3px, 6px 1px;
+    background-position: center bottom, center bottom;
+    background-repeat: no-repeat;
+}
+
+#workspaces button:not(.current_output) label {
+    padding: 0 7px;
+    min-width: 16px;
+    border-radius: 9px;
+    box-shadow: inset 0 0 0 1px alpha(@text, 0.22);
+}
+
+#workspaces button.visible:not(.current_output) {
+    color: alpha(@text, 0.75);
+    background-color: transparent;
+    background-image: linear-gradient(alpha(@look, 0.6), alpha(@look, 0.6)),
+                      linear-gradient(alpha(@look, 0.6), alpha(@look, 0.6));
+}
+
+#workspaces button.visible:not(.current_output) label {
+    box-shadow: inset 0 0 0 1px alpha(@look, 0.6);
+}
+
+#workspaces button:hover:not(.current_output),
+#workspaces button:active:not(.current_output) {
+    background-color: transparent;
+}
+
+#workspaces button:hover:not(.current_output) label { background-color: @hover-bg; }
+#workspaces button:active:not(.current_output) label { background-color: rgba(255, 255, 255, 0.28); }
+/* Filled like the active chip only while the focus (the pointer) is on
+   that monitor, as this monitor's chip is. */
+#workspaces button.focused:not(.current_output) { color: #ffffff; }
+#workspaces button.focused:not(.current_output) label { background-color: alpha(@look, 0.25); }
 
 /* Tooltips */
 tooltip {
-    border-radius: 15px;
-    background: @tooltip-bg;
+    border-radius: 12px;
+    background: rgba(22, 18, 38, 0.92);
+    border: 1px solid @hairline;
+    /* Wait about a second in all: GTK 3 shows a tooltip after a fixed 0.5 s
+       (at once, moving from one cell to the next), which no setting
+       changes, so it stays invisible for another 0.5 s, then fades in. */
+    animation: tooltip-wait 600ms linear;
+}
+
+@keyframes tooltip-wait {
+    0%   { opacity: 0; }
+    80%  { opacity: 0; }
+    100% { opacity: 1; }
 }
 
 tooltip label {
     padding: 3px 10px;
-    color: @fg;
+    color: @text;
     font-weight: 700;
 }
 
@@ -275,7 +378,7 @@ tooltip label {
 menu {
     border-radius: 10px;
     font-weight: 700;
-    color: @fg;
+    color: @text;
     background: @tooltip-bg;
 }
 
@@ -303,6 +406,12 @@ trough {
 
 trough highlight {
     border-radius: 8px;
-    background-color: @fg;
+    background-color: @text;
     background-image: none;
+}
+
+/* The song title scrolls a fixed number of characters at a time (and is
+   padded to that many), so in a monospace font it stays one width. */
+#custom-mpris-now {
+    font-family: 'CaskaydiaCove Nerd Font Mono';
 }

@@ -198,7 +198,9 @@ fi
 idx=$(( idx % count ))
 
 IFS='|' read -r _ usage um _ temp <<< "${gpus[$idx]}"
-bar_text="${usage}% ${um}M ${temp}°C "
+# Fixed-width numbers (fig.sh), so the cell keeps its size; temperature dimmed.
+. "$(dirname "$0")/fig.sh"
+bar_text="$(fig_pad "$usage" 3)% $(fig_pad "$um" 4)M <span alpha='55%'>$(fig_pad "$temp" 2)°C</span> "
 [ "$usage" = asleep ] && bar_text="asleep "
 
 tooltip=""

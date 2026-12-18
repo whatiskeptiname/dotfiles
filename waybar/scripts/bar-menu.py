@@ -22,7 +22,11 @@ renderer, which maps in ~2 ms and keeps it off the GPUs.
 Like pomodoro-panel.py it's a transparent layer over the whole output, so a
 click anywhere outside the menu (or Escape) hides it at once. It opens on
 the focused output (sway's focus follows the mouse, so that's the one you
-clicked), near the end of the bar that holds these icons.
+clicked), under the icon you clicked: sway reports where the pointer is
+to a new surface only once it moves, so on opening the menu asks sway to
+re-check what's under the (unmoved) pointer, which tells it. Until then
+it's all but invisible; if no answer comes within 0.35 s it opens near the
+end of the bar that holds these icons.
 """
 
 import fcntl
@@ -56,13 +60,13 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as LayerShell  # noqa: E402
 
-from bar_css import hold_lifted  # noqa: E402  (next to this script)
+from bar_css import POP_CSS, controls_on_right, hold_lifted, menu_start, replay_pop, theme_colors  # noqa: E402  (next to this script)
+from levels import level_icon  # noqa: E402  (next to this script)
 
 HERE = Path(__file__).resolve().parent
 COLORS = HERE.parent / "colors" / "colors.dark.css"
 MIC_SCRIPT = HERE / "mic.sh"
-RUNTIME_CONFIG = Path("/tmp/waybar-runtime.jsonc")  # written by burn-in.sh
-RUNTIME_CSS = Path("/tmp/waybar-runtime.css")
+RUNTIME_CONFIG = Path(os.environ.get("WAYBAR_RUNTIME_CONFIG", "/tmp/waybar-runtime.jsonc"))  # written by burn-in.sh
 # The bar cell each menu belongs to (its CSS id).
 CELLS = {"out": "pulseaudio", "in": "custom-mic", "light": "backlight"}
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
@@ -83,6 +87,7 @@ DISPLAYS = HERE.parents[1] / "sway/scripts/displays.py"  # the display settings 
 SHARE_SINK, SHARE_MIX, SHARE_MIC = "share_sink", "share_mix", "share_mic"
 SHARE = "\U000f1483"
 MIC = "\U000f036c"
+VOLUME_ICONS = ["\U000f057f", "\U000f0580", "\U000f057e"]  # low, medium, high
 
 
 def pactl(*args):
@@ -166,10 +171,17 @@ def mic_kind(kinds, src, port):
     return "laptop"
 
 
+def volume_percent(dev):
+    """A device's volume in percent: its loudest channel (pactl -f json)."""
+    levels = [int(str(ch.get("value_percent", "0")).rstrip("%") or 0)
+              for ch in dev.get("volume", {}).values()]
+    return max(levels, default=0)
+
+
 def entries(direction):
-    """([(label, icon, device, port or None, active)], muted, sharing) for
-    outputs or mics; muted is the default device's mute state, sharing
-    whether share-audio.sh is on."""
+    """([(label, icon, device, port or None, active)], muted, sharing, level)
+    for outputs or mics; muted and level (percent) are the default device's,
+    sharing whether share-audio.sh is on."""
     kind = "sinks" if direction == "out" else "sources"
     # Both pactl calls at once: each spends ~7 ms connecting.
     listing = subprocess.Popen(["pactl", "-f", "json", "list", kind],
@@ -183,6 +195,7 @@ def entries(direction):
     kinds = mic_kinds()
     result = []
     muted = any(dev.get("mute") for dev in devices if dev["name"] == default)
+    level = next((volume_percent(dev) for dev in devices if dev["name"] == default), 0)
     names = {dev["name"] for dev in devices}
     sharing = (SHARE_SINK if direction == "out" else SHARE_MIC) in names
     for dev in devices:
@@ -212,7 +225,7 @@ def entries(direction):
                 icon = f'{MIC}<span font_size="60%" rise="-4pt">{badge}</span>'
             active = dev["name"] == default and (len(choices) == 1 or port == dev.get("active_port"))
             result.append((label, icon, dev["name"], port if len(choices) > 1 else None, active))
-    return result, muted, sharing
+    return result, muted, sharing, level
 
 
 def shared_streams():
@@ -288,26 +301,22 @@ def palette():
             colors[name] = value.strip()
     except OSError:
         pass
-    colors["accent"] = colors["blue"]
-    try:  # burn-in.sh's per-boot accent
-        found = re.findall(r"#custom-pomodoro\s*\{\s*color:\s*(#[0-9a-fA-F]{6})", RUNTIME_CSS.read_text())
-        if found:
-            colors["accent"] = found[-1]
-    except OSError:
-        pass
+    # This boot's colour for things you click: selected rows, switches, sliders.
+    colors["accent"] = theme_colors()["click"]
     return colors
 
 
 CSS = """
 window { background: transparent; }
 .panel {
-    background: {bg};
-    color: {fg};
-    border-radius: 14px;
-    border-bottom: 2px solid {accent};
+    background: rgba(22, 18, 38, 0.85);
+    color: #ececf4;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
     padding: 10px;
-    font-family: 'CaskaydiaCove Nerd Font Propo';
-    font-weight: 700;
+    font-family: 'Adwaita Sans', 'CaskaydiaCove Nerd Font Propo';
+    font-weight: 600;
 }
 .title { font-size: 12px; color: {inactive}; margin: 0 6px 4px 6px; }
 button {
@@ -319,12 +328,12 @@ button {
     box-shadow: none;
 }
 button:hover { background: rgba(255, 255, 255, 0.08); }
-button.active { background: rgba(255, 255, 255, 0.06); color: {accent}; }
+button.active { background: alpha({accent}, 0.22); }
 .icon { font-size: 18px; min-width: 30px; }
 switch { background: rgba(255, 255, 255, 0.12); border: none; }
 switch:checked { background: {accent}; }
 switch slider { background: {fg}; }
-scale { min-width: 200px; }
+scale { min-width: 160px; }   /* stretches to fill; small enough that the menu stays WIDTH */
 scale trough { min-height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); }
 scale highlight { border-radius: 3px; background: {accent}; }
 scale slider { min-width: 16px; min-height: 16px; margin: -6px; border-radius: 8px;
@@ -341,6 +350,7 @@ class Panel(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Audio")
         self.direction = "out"
+        self.at_bottom = False  # where the bar is (show_menu)
 
         LayerShell.init_for_window(self)
         LayerShell.set_namespace(self, "bar-menu")
@@ -373,7 +383,10 @@ class Panel(Gtk.ApplicationWindow):
         # it has been in: GTK also reports a leave when the layer appears
         # while the pointer is elsewhere, which would close it at once.
         self.entered = False
-        motion.connect("enter", lambda *_: setattr(self, "entered", True))
+        self.placing = False   # opened, waiting for the pointer's position
+        self.pointer_x = None  # where the pointer was last seen on this layer
+        motion.connect("enter", self.on_enter)
+        motion.connect("motion", lambda _c, x, _y: setattr(self, "pointer_x", x))
         motion.connect("leave", lambda *_: self.entered and self.set_visible(False))
         self.connect("unmap", lambda *_: hold_lifted(None, "bar-menu"))
         self.add_controller(motion)
@@ -391,11 +404,12 @@ class Panel(Gtk.ApplicationWindow):
         css = CSS
         for name, value in palette().items():
             css = css.replace("{" + name + "}", value)
-        self.provider.load_from_string(css)
+        self.provider.load_from_string(css + POP_CSS)
 
         box = self.panel
         bar_height = int(config.get("height", 30))
-        if config.get("position") == "bottom":
+        self.at_bottom = config.get("position") == "bottom"
+        if self.at_bottom:
             box.set_valign(Gtk.Align.END)
             box.set_margin_top(0)
             box.set_margin_bottom(bar_height + 6)
@@ -414,25 +428,41 @@ class Panel(Gtk.ApplicationWindow):
         else:
             self.build_devices(box, direction)
 
-        # Near the end of the bar that holds these icons. (Not under the
-        # pointer: sway doesn't report it until it moves, and moving the menu
-        # then would make it jump as you reach for it.)
-        right = "pulseaudio" in str(config.get("modules-right", ""))
-        box.set_halign(Gtk.Align.END if right else Gtk.Align.START)
-        box.set_margin_start(SIDE_MARGIN)
-        box.set_margin_end(SIDE_MARGIN)
+        # Under the icon clicked (see the module docstring). Already open
+        # (switching menus), the pointer's position is known: place it now.
         hold_lifted(CELLS[direction], "bar-menu")
-        self.entered = False
-        self.present()
-        if direction == "light":
-            self.scale.grab_focus()  # arrow keys adjust it right away
+        if self.get_visible() and self.pointer_x is not None:
+            self.place(self.pointer_x)
+            replay_pop(self.panel, self.at_bottom)
+        else:
+            self.place(None, config)
+            # A faint speck until placed (POP_CSS's .placing), so no blurred
+            # area shows; not invisible: GTK gives a window whose only
+            # content is at opacity 0 no pointer events at all.
+            self.panel.remove_css_class("pop")
+            self.panel.add_css_class("placing")
+            self.panel.set_opacity(0.01)
+            self.placing = True
+            self.entered = False
+            self.pointer_x = None
+            self.present()
+            # Asked again every 30 ms: until sway has the new surface in
+            # place, there's nothing under the pointer to tell.
+            GLib.timeout_add(30, self.ask_pointer)
+            GLib.timeout_add(350, self.stop_placing)
+        self.scale.grab_focus()  # arrow keys adjust the level right away
 
-    def build_slider(self, box):
-        level = brightness()
+    def build_level(self, box, level, lowest, icon_for, apply):
+        """The level slider every menu has: an icon (icon_for(level), so it
+        follows the slider), the slider (lowest to 100) and "N%". Dragging,
+        scrolling or the arrow keys call apply(level), at most every 30 ms."""
         row = Gtk.Box(spacing=10, margin_start=6, margin_end=6, margin_top=4, margin_bottom=6)
-        row.append(Gtk.Label(label="\U000f00df", css_classes=["icon"]))
-        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 100, 1)
-        self.scale.set_value(level)
+        self.level_icon_for = icon_for
+        self.apply_level_to = apply
+        self.level_glyph = Gtk.Label(label=icon_for(level), css_classes=["icon"])
+        row.append(self.level_glyph)
+        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lowest, 100, 1)
+        self.scale.set_value(min(level, 100))
         self.scale.set_draw_value(False)
         self.scale.set_hexpand(True)
         self.value = Gtk.Label(label=f"{level}%", xalign=1, css_classes=["value"])
@@ -441,6 +471,16 @@ class Panel(Gtk.ApplicationWindow):
         row.append(self.scale)
         row.append(self.value)
         box.append(row)
+
+    def build_slider(self, box):
+        """The brightness menu: its slider (never below 1%: 0% blanks the
+        OLED), then Display settings. The sun is the one the bar's cell
+        shows for the level."""
+        self.suns = bar_config().get("backlight", {}).get("format-icons", ["\U000f0599"])
+        self.build_level(box, brightness(), 1, lambda level: level_icon(self.suns, level),
+                         lambda level: subprocess.Popen(
+                             ["brightnessctl", "-q", "-c", "backlight", "set", f"{level}%"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         box.append(Gtk.Separator())
         row = Gtk.Box(spacing=8)
         row.append(Gtk.Label(label="\U000f0379", css_classes=["icon"]))
@@ -457,20 +497,30 @@ class Panel(Gtk.ApplicationWindow):
     def on_slide(self, scale):
         level = int(round(scale.get_value()))
         self.value.set_text(f"{level}%")
+        if self.direction != "light" and level > 0 and self.mute.get_active():
+            self.mute.set_active(False)   # turning it up unmutes (on_mute)
+        self.level_glyph.set_text(self.level_icon_for(level))
         # Dragging fires this per pixel: apply the latest value at most
-        # every 30 ms, without waiting on brightnessctl.
+        # every 30 ms, without waiting on pactl / brightnessctl.
         if self.wanted is None:
-            GLib.timeout_add(30, self.apply_brightness)
+            GLib.timeout_add(30, self.apply_level)
         self.wanted = level
 
-    def apply_brightness(self):
-        subprocess.Popen(["brightnessctl", "-q", "-c", "backlight", "set", f"{self.wanted}%"],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    def apply_level(self):
+        self.apply_level_to(self.wanted)
         self.wanted = None
         return False
 
     def build_devices(self, box, direction):
-        items, muted, sharing = entries(direction)
+        items, muted, sharing, level = entries(direction)
+        kind = "sink" if direction == "out" else "source"
+        target = "@DEFAULT_SINK@" if kind == "sink" else "@DEFAULT_SOURCE@"
+        self.muted_now = muted
+        self.build_level(box, level, 0, self.audio_icon,
+                         lambda level: subprocess.Popen(
+                             ["pactl", f"set-{kind}-volume", target, f"{level}%"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        box.append(Gtk.Separator())
         if not items:
             box.append(Gtk.Label(label="No devices", css_classes=["footer"]))
         for label, icon, device, port, active in items:
@@ -533,6 +583,13 @@ class Panel(Gtk.ApplicationWindow):
         settings.connect("clicked", self.on_settings)
         box.append(settings)
 
+    def audio_icon(self, level):
+        """The volume slider's icon: the speaker's waves (as on the bar's
+        cell) or a mic; crossed out while muted."""
+        if self.direction == "out":
+            return "\U000f075f" if self.muted_now else level_icon(VOLUME_ICONS, level)
+        return "\U000f036d" if self.muted_now else MIC
+
     def show_mute_icon(self, muted):
         if self.direction == "out":
             self.mute_icon.set_text("\U000f075f" if muted else "\U000f057e")
@@ -546,6 +603,8 @@ class Panel(Gtk.ApplicationWindow):
         subprocess.Popen(["pactl", f"set-{kind}-mute", target, "1" if muted else "0"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.show_mute_icon(muted)
+        self.muted_now = muted
+        self.level_glyph.set_text(self.audio_icon(int(round(self.scale.get_value()))))
 
     def on_share(self, switch, _param):
         on = switch.get_active()
@@ -569,6 +628,44 @@ class Panel(Gtk.ApplicationWindow):
         subprocess.Popen(["pavucontrol", f"--tab={tab}"], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.set_visible(False)
+
+    def place(self, x, config=None):
+        """Centre the menu under x, or with x None, near the end of the bar
+        that holds the audio icons (the fallback)."""
+        box = self.panel
+        if x is None:
+            box.set_halign(Gtk.Align.END if controls_on_right(config or bar_config()) else Gtk.Align.START)
+            box.set_margin_start(SIDE_MARGIN)
+            box.set_margin_end(SIDE_MARGIN)
+        else:
+            box.set_halign(Gtk.Align.START)
+            box.set_margin_start(menu_start(x, WIDTH, self.get_width()))
+            box.set_margin_end(0)
+
+    def ask_pointer(self):
+        """Make sway re-check what's under the pointer without moving it, so
+        this layer gets an enter event with the position (on_enter).
+        Repeats while still placing."""
+        if not self.placing:
+            return False
+        subprocess.Popen(["swaymsg", "seat - cursor move 0 0"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+
+    def on_enter(self, _ctl, x, _y):
+        self.entered = True
+        self.pointer_x = x
+        if self.placing:
+            self.place(x)
+            self.stop_placing()
+
+    def stop_placing(self):
+        if self.placing:
+            self.placing = False
+            self.panel.remove_css_class("placing")
+            self.panel.set_opacity(1)
+            replay_pop(self.panel, self.at_bottom)  # in place: squeeze out
+        return False
 
     def on_key(self, _ctl, keyval, *_):
         if keyval == Gdk.KEY_Escape:
@@ -598,7 +695,8 @@ def main():
     if arg == "--list":  # debugging: print what the menus would show
         print("light", brightness(), "%")
         for d in ("out", "in"):
-            items, muted, sharing = entries(d)
+            items, muted, sharing, level = entries(d)
+            print(d, f"level {level}%")
             print(d, "sharing" if sharing else "not sharing")
             print(d, "muted" if muted else "not muted")
             for label, icon, device, port, active in items:

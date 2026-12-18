@@ -15,7 +15,7 @@
 # makes waybar restyle at once, without restarting modules. A sway reload
 # regenerates the stylesheet from style.css, which re-arms it too.
 
-css=/tmp/waybar-runtime.css      # written by sway/scripts/burn-in.sh
+css=${WAYBAR_RUNTIME_CSS:-/tmp/waybar-runtime.css}   # written by sway/scripts/burn-in.sh (tests: another file)
 config=/tmp/waybar-runtime.jsonc
 [ -f "$css" ] || exit 0
 

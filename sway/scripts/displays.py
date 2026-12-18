@@ -2,7 +2,8 @@
 """Display settings for sway, laid out like Windows' Settings > Display.
 
   displays.py          open the window ($mod+Shift+p, the brightness menu,
-                       or the notification when a screen is plugged in)
+                       or the notification when a screen is plugged in);
+                       while it's open, close it
   displays.py --watch  stay running (started by the sway config): applies
                        "Show only on ..." when screens come and go, and
                        offers the window when a new screen is connected
@@ -46,7 +47,14 @@ HERE = Path(__file__).resolve().parent
 STATE = Path.home() / ".local/state/displays.json"
 OUTPUTS = Path.home() / ".config/sway/outputs"
 COLORS = HERE.parent.parent / "waybar/colors/colors.dark.css"
-RUNTIME_CSS = Path("/tmp/waybar-runtime.css")  # burn-in.sh's accent
+# This boot's colours come from the bar's helper (waybar/scripts/bar_css.py,
+# next to waybar's scripts); without it, the same defaults it uses.
+sys.path.insert(0, str(HERE.parent.parent / "waybar/scripts"))
+try:
+    from bar_css import theme_colors
+except ImportError:
+    def theme_colors():
+        return {"look": "#7dcfa8", "click": "#c49cff", "clock": "#f0c674"}
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
 APP_ID = "dotfiles.Displays"
 TABLET = HERE / "tablet.sh"
@@ -476,33 +484,28 @@ def palette():
             colors[name] = value.strip()
     except OSError:
         pass
-    colors["accent"] = colors["blue"]
-    try:
-        found = re.findall(r"#custom-pomodoro\s*\{\s*color:\s*(#[0-9a-fA-F]{6})", RUNTIME_CSS.read_text())
-        if found:
-            colors["accent"] = found[-1]
-    except OSError:
-        pass
+    colors["accent"] = theme_colors()["click"]   # this boot's colour for things you click
     return colors
 
 
 CSS = """
-window.displays { background: #0d0d12; color: {fg}; }
-.displays * { font-family: 'CaskaydiaCove Nerd Font Propo'; }
+window.displays { background: rgba(22, 18, 38, 0.92); color: #ececf4; }
+.displays * { font-family: 'Adwaita Sans', 'CaskaydiaCove Nerd Font Propo'; }
 .heading { font-size: 20px; font-weight: 700; }
 .hint { font-size: 12px; color: {inactive}; }
 .section { font-size: 14px; font-weight: 700; margin-top: 6px; }
 .row-label { font-size: 13px; }
 .arrange { background: rgba(255, 255, 255, 0.04); border-radius: 12px; }
-.banner { background: rgba(255, 255, 255, 0.07); border-radius: 12px; padding: 10px 14px;
-          border-left: 3px solid {accent}; }
+.banner { background: alpha({accent}, 0.22); border-radius: 10px; padding: 10px 14px; }
 .error { color: #f7768e; font-size: 12px; }
-button.suggested { background: {accent}; color: #0d0d12; font-weight: 700; }
+button.suggested { background: {accent}; color: #161226; font-weight: 700; border-radius: 10px; }
+.footer { padding: 10px 20px 14px 20px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.footer button { min-width: 84px; }
 switch:checked { background: {accent}; }
 window.identify-window { background: transparent; }
-.identify { background: rgba(8, 8, 11, 0.92); color: {fg}; border-radius: 24px;
-            border: 3px solid {accent}; padding: 10px 56px;
-            font-family: 'CaskaydiaCove Nerd Font Propo'; font-size: 140px; font-weight: 700; }
+.identify { background: rgba(22, 18, 38, 0.92); color: #ececf4; border-radius: 24px;
+            border: 2px solid {accent}; padding: 10px 56px;
+            font-family: 'Adwaita Sans'; font-size: 140px; font-weight: 700; }
 .identify-name { font-size: 18px; color: {inactive}; }
 """
 
@@ -535,13 +538,27 @@ class Window(Gtk.ApplicationWindow):
         self.screens = entries()
         self.duplicate = bool(load_state().get("duplicate"))
         self.confirmed = copy.deepcopy((self.screens, self.duplicate))  # what Revert goes back to
+        self.opened = copy.deepcopy(self.confirmed)  # what Cancel goes back to
         self.selected = next((e["id"] for e in self.screens if e["active"]), None)
         self.drag = None
         self.countdown = None
         self.view = None  # canvas transform, frozen while dragging
 
-        outer = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
-        self.set_child(outer)
+        outer = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        root.append(outer)
+        # Always in view, below what scrolls: Cancel puts back the settings
+        # the window opened with and closes it; Done keeps them and closes.
+        footer = Gtk.Box(spacing=10, css_classes=["footer"])
+        footer.append(Gtk.Box(hexpand=True))
+        cancel = Gtk.Button(label="Cancel")
+        cancel.connect("clicked", lambda *_: self.cancel())
+        done = Gtk.Button(label="Done", css_classes=["suggested"])
+        done.connect("clicked", lambda *_: self.done())
+        footer.append(cancel)
+        footer.append(done)
+        root.append(footer)
+        self.set_child(root)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10,
                       margin_top=18, margin_bottom=18, margin_start=20, margin_end=20)
         # Drag any empty part (background, headings, text) to move the
@@ -628,6 +645,7 @@ class Window(Gtk.ApplicationWindow):
         if {e["id"] for e in fresh} != {e["id"] for e in self.screens}:
             self.stop_countdown()  # plugged/unplugged: start over from what's there
             self.confirmed = copy.deepcopy((fresh, self.duplicate))
+            self.opened = copy.deepcopy(self.confirmed)
         self.screens = fresh
         self.update_tablet()  # the stream may have stopped or started
         if self.current() is None:
@@ -749,6 +767,21 @@ class Window(Gtk.ApplicationWindow):
         sync_mirrors(self.screens)
         self.keep_pointer(at)
         self.rebuild()
+
+    def cancel(self):
+        """Put back the settings the window opened with, if anything changed
+        since, and close."""
+        self.stop_countdown()
+        if (self.screens, self.duplicate) != self.opened:
+            self.confirmed = copy.deepcopy(self.opened)
+            self.revert()
+        self.close()
+
+    def done(self):
+        """Keep the settings (a change waiting for Keep too) and close."""
+        if self.countdown:
+            self.keep()
+        self.close()
 
     def on_close(self, *_):
         if self.countdown:
@@ -1162,6 +1195,11 @@ class App(Gtk.Application):
         self.window = None
 
     def do_activate(self):
+        # Mod+Shift+p while it's open closes it (undoing a change still
+        # waiting for Keep, as closing always does).
+        if self.window is not None and self.window.get_visible():
+            self.window.close()
+            return
         if self.window is None:
             try:
                 self.window = Window(self)
@@ -1175,8 +1213,8 @@ class App(Gtk.Application):
                 self.quit()
                 return
         self.window.present()
-        # Bring it to the screen in use (Mod+Shift+p again finds it there),
-        # but never the tablet's: that one may not be watched (or connected).
+        # Open it on the screen in use, but never the tablet's: that one may
+        # not be watched (or connected).
         outputs = [o for o in swaymsg("-t", "get_outputs") if o.get("active")]
         tablet = tablet_output()
         target = next((o["name"] for o in outputs if o.get("focused") and o["name"] != tablet), None) \
