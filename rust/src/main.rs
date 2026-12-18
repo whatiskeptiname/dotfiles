@@ -2,7 +2,7 @@
 //! `desk cpu` is the bar's CPU cell, and so on. (The GTK windows are
 //! desk-ui.)
 
-use desk::{aw, cava, clock, cpu, displays, gpu, media, menu, theme};
+use desk::{aw, cava, clock, cpu, displays, gpu, media, meet, menu, theme};
 
 const USAGE: &str = "usage: desk COMMAND
   aw-watcher  the ActivityWatch watcher for sway (runs until sway ends)
@@ -13,6 +13,8 @@ const USAGE: &str = "usage: desk COMMAND
               runs it; next: show the next GPU
   media       now|prev-button|next-button: the media cells;
               play-pause|previous|next: their clicks
+  meet        --watch COMMANDS: runs sway COMMANDS on Google Meet's pop-out
+              window when it opens (runs until sway ends)
   menu        out|in|light: open or close the volume, mic or brightness menu;
               --list: what they'd show
   pomodoro    status|--watch [SEP]: the bar's clock and pomodoro timer,
@@ -28,6 +30,7 @@ fn main() {
         Some("displays") => std::process::exit(displays::run(&args[1..])),
         Some("gpu") => std::process::exit(gpu::run(&args[1..])),
         Some("media") => std::process::exit(media::run(&args[1..])),
+        Some("meet") => std::process::exit(meet::run(&args[1..])),
         Some("menu") => std::process::exit(menu::run(&args[1..])),
         Some("pomodoro") => std::process::exit(clock::run(&args[1..])),
         Some("theme") => std::process::exit(theme::run(&args[1..])),

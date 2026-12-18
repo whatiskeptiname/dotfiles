@@ -263,14 +263,15 @@ bindsym XF86Display exec $HOME/.config/waybar/scripts/desk-ui displays
 # "Keep" can't be left behind out of sight
 for_window [app_id="dotfiles.Displays"] floating enable, sticky enable
 
-# Google Meet's meeting window (Chrome, titled "Meet - <meeting>") floats and
-# stays in view on every workspace. Chrome gives it no edges to drag, so it
-# gets a border of sway's: drag that to resize it (or Mod + right-drag). A
-# browser window with a Meet tab ends in " - Google Chrome" and stays tiled.
-# Opens at 348x511 inside the border (350x513 with it), a size picked by hand. Matched on
-# title changes too, as Chrome names the window after it appears; sway runs
-# it once per window, so a size you drag it to stays.
-for_window [app_id="google-chrome" title="^Meet - (?!.* - Google Chrome$)"] floating enable, sticky enable, border pixel $floating_border_width, resize set 350 px 513 px
+# Google Meet's pop-out window floats and stays in view on every workspace.
+# Chrome gives it no edges to drag, so it gets a border of sway's: drag that
+# to resize it (or Mod + right-drag). Opens at 348x511 inside the border
+# (350x513 with it), a size picked by hand; a size you drag it to stays.
+# desk meet --watch (rust/src/meet.rs) picks the window: titled "Meet - ..."
+# and small. A meeting in a window of its own, or a browser window with a
+# Meet tab, stays as it is (not a for_window rule: those can't see size).
+# exec_always: a reload starts it; one copy runs.
+exec_always $HOME/.config/waybar/scripts/desk meet --watch "floating enable, sticky enable, border pixel $floating_border_width, resize set 350 px 513 px"
 
 # Lock the screen
 bindsym $mod+Escape exec $HOME/.config/sway/scripts/lock.sh

@@ -615,9 +615,10 @@ Lock screen (`sway/scripts/lock.sh`):
 - Blinking workspace indicator in waybar
 
 ### Google Meet
-- The meeting's own window (Chrome, titled "Meet - <meeting>") floats and is
-  sticky, so it stays in view on every workspace; a browser window with a
-  Meet tab stays tiled (`tests/meet-float-check.sh`)
+- The meeting's pop-out window floats and is sticky, so it stays in view on
+  every workspace, at 348x511 to start with. A meeting in a window of its
+  own and a browser window with a Meet tab stay tiled (`desk meet --watch`,
+  `tests/meet-float-check.sh`)
 - Chrome gives that window no edges to drag, so it gets a 1px border of
   sway's, like every floating window: resize it with Mod + right-drag
   anywhere on the window (or drag that hairline)

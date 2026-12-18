@@ -16,6 +16,7 @@ pub mod fig;
 pub mod gpu;
 pub mod levels;
 pub mod media;
+pub mod meet;
 pub mod menu;
 pub mod panel;
 pub mod paths;
