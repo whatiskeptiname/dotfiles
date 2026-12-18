@@ -34,5 +34,6 @@ It backs up anything in the way, and lists what needs you (a sudo password, logg
 | [Displays](docs/multi-monitor.md) | Scaling, hybrid NVIDIA + AMD, monitor layout |
 | [Screen sharing](docs/screen-sharing.md) | Sharing a screen or window from Chrome on sway |
 | [Benchmark](docs/benchmark.md) | Measuring the bar's CPU and memory cost |
+| [CUDA setup](docs/cuda-setup-notes.md) | NVIDIA driver and CUDA on Fedora |
 
 Releases: [v1.0 → v3.0](https://github.com/whatiskeptiname/dotfiles/releases).

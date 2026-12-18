@@ -2,7 +2,7 @@
 
 [← README](../README.md)
 
-Screen sharing in Chrome/Chromium on Sway requires `xdg-desktop-portal-wlr` properly wired into the systemd user session. **Sway 1.12+ supports native per-window capture** — no workarounds needed.
+Screen sharing in Chrome/Chromium on Sway requires `xdg-desktop-portal-wlr` properly wired into the systemd user session. Sharing a single window needs sway 1.12 or later (wlroots 0.20); older versions can share only a whole screen.
 
 ## What's configured
 
@@ -22,11 +22,7 @@ The sway config (`sway/config`) also starts `sway-session.target` and imports th
 sudo dnf install wlroots xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk pipewire pipewire-utils
 ```
 
-Install Sway 1.12 (not yet in Fedora 44 stable — grab the fc45 RPM directly):
-
-```bash
-sudo rpm -Uvh https://dl.fedoraproject.org/pub/fedora/linux/development/rawhide/Everything/x86_64/os/Packages/s/sway-1.12-1.fc45.x86_64.rpm
-```
+Fedora 44 ships sway 1.11, which shares whole screens only. SwayFX 0.6 (`./install.sh --with swayfx`, or the steps in [the installation](install.md)) is built on wlroots 0.20 like sway 1.12, so it shares single windows too.
 
 ### 2. Create portal backend config
 
@@ -61,14 +57,16 @@ EOF
 
 ### 5. Wire sway into the systemd user session
 
-Add these lines to `sway/config` (already present in this repo):
+`sway/config` already has these lines:
 
 ```sh
-exec systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP SWAYSOCK
+exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=sway QT_QPA_PLATFORMTHEME=gtk3
+exec sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP SWAYSOCK; systemctl --user start thunar.service'
 exec systemctl --user start sway-session.target
 ```
 
-This activates `graphical-session.target`, which the portal service requires.
+`sway-session.target` comes with the sway package and pulls in
+`graphical-session.target`, which the portal service requires.
 
 ### 6. Reload
 
@@ -80,4 +78,4 @@ Then restart Chromium.
 
 ## Sharing a specific window
 
-With Sway 1.12, the screen-share dialog in Chrome/Meet/Zoom/Discord shows individual windows natively — just click the window you want to share. No fullscreen workaround needed.
+With sway 1.12 or SwayFX 0.6, the screen-share dialog in Chrome/Meet/Zoom/Discord shows individual windows natively — just click the window you want to share. No fullscreen workaround needed.

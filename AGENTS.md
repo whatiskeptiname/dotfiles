@@ -30,7 +30,7 @@ drop-in (any NVIDIA card). Details: `docs/install.md`, `docs/multi-monitor.md`.
 ## Layout
 
 | Path | What |
-|---|---|
+| --- | --- |
 | `sway/config`, `sway/scripts/` | Sway, and the scripts it runs (`burn-in.sh` builds the bar's config and colours on every start) |
 | `waybar/` | The bar's config, style and scripts; `waybar/scripts/desk` and `desk-ui` link to `rust/target/release/` |
 | `rust/` | `desk` (bar cells, watchers) and `desk-ui` (GTK 4 windows) |
@@ -45,7 +45,8 @@ drop-in (any NVIDIA card). Details: `docs/install.md`, `docs/multi-monitor.md`.
 - Build after changing `rust/`: `cargo build --release --manifest-path rust/Cargo.toml`
 - Rust: `cargo test --release` and `cargo clippy --release --all-targets -- -D warnings` (in `rust/`)
 - Python test helpers: `uv run --with pytest pytest -q tests/` (use `uv`, not pip)
-- Desktop checks: `tests/*-check.sh`, each printing `ok ...` or `FAIL: ...`.
+- Desktop checks: `tests/*-check.sh` and `tests/cell-width-check.py`, each
+  printing `ok ...` or `FAIL: ...`.
   They run in a hidden headless sway (`tests/nested-shot.sh`) with stand-ins
   for anything that would change the real desktop. Test windows and the bar
   there, never on the user's screen.

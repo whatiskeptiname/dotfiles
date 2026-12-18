@@ -16,6 +16,7 @@ Display settings (`Mod+Shift+p`)
 Runs on every sway start/reload and randomizes:
 - **Wallpaper** — picks randomly from `wallpapers/` (the openly licensed ones from KDE and GNOME are credited in `wallpapers/CREDITS.md`)
 - **Waybar position** — top or bottom
+- **Clock separator** — `:`, `∶`, `-`, `_` or a space between hours and minutes
 - **Module layout** — six frosted pills, one per kind of thing: workspaces,
   system (cpu, memory, gpu, disk, battery), the clock (with the pomodoro timer,
   always centred), media, controls (volume, mic, brightness, notifications) and
@@ -79,7 +80,9 @@ the timer's state in a file. The cell watches that file, so a click shows at onc
 
 ## Charger Sound (`sway/scripts/charger-sound.sh`)
 Plays the freedesktop `power-plug` / `power-unplug` sounds when the charger is
-connected or removed. Started once per session from `sway/config`.
+connected or removed. Started once per session from `sway/config`. It finds the
+charger by its type (`sway/scripts/charger.sh`), whatever the laptop calls it
+(`ADP0`, `AC`, `ACAD`...); on a computer without one it does nothing.
 
 ## Low Battery (`sway/scripts/battery-alert.sh`)
 - On battery, a notification at **20, 15, 10 and 7%**. Each one replaces the
@@ -244,7 +247,7 @@ Visible whenever a player is **Playing** or **Paused** — only disappears when 
 updates the cells only when a player changes something, or as a long title
 scrolls; it follows `playerctld` (the player you used last), like `playerctl`:
 - **Prev / next** — dedicated buttons (`desk media previous`/`next`)
-- **Now playing** — scrolling marquee (artist - title, or just the title when there's no artist), icon swaps play/pause with real status. The cell is a fixed 14 character slots wide (monospace, padded), so it never changes width with the title; wider scripts (CJK, emoji) are cut with an ellipsis
+- **Now playing** — scrolling marquee (artist - title, or just the title when there's no artist), icon swaps play/pause with real status. The cell is a fixed 14 character slots wide (monospace, padded: the play icon, a space and 12 characters of title), so it never changes width with the title; wider scripts (CJK, emoji) are cut with an ellipsis
 - **Click the track name** — toggles play/pause (`desk media play-pause`)
 - **Cava spectrum visualizer** — 8-bar rainbow histogram driven by real audio (`desk cava`, config in `cava/`). It runs `cava` only while a player is playing or paused
 - Always the module closest to the clock, whichever physical side it lands on (see OLED Burn-in Prevention above)
@@ -253,7 +256,7 @@ scrolls; it follows `playerctld` (the player you used last), like `playerctl`:
 - **swayosd** — OSD for volume/brightness/mic, styled like the bar's menus (`swayosd/style.css`)
 - Volume, mic, and brightness are also directly scroll/click-controllable on their waybar icons, not just via the `XF86` media keys — scroll raises/lowers, clicking the volume or mic icon opens a small menu, under the icon, with a level slider at the top (like the brightness one; turning a muted device up unmutes it) and the list to pick the output or mic (`desk-ui menu`, `rust/src/bin/desk-ui/menu.rs`; whatever is playing or recording moves to it, and a Mute switch mutes the active device, and "Sound settings" opens `pavucontrol`), right-clicking mutes. Clicking the brightness icon opens a brightness slider (drag, scroll or arrow keys; never below 1%). Like the speaker's waves, the brightness sun shows the level: hollow when dim, longer rays in the middle, solid when bright; so do the slider's sun and the popup when you scroll or press the brightness keys (`sway/scripts/brightness.sh`: swayosd's own brightness popup has one fixed icon, so it sets the brightness itself and shows swayosd's custom popup with the suns in `icons/`). The menu stays running in the background (started from `sway/config`), so it opens instantly
 - The volume icon shows where sound is going: speakers (volume level), headphones, headset, HDMI/DisplayPort (monitor), portable speaker, car or phone, with a Bluetooth mark for Bluetooth devices and a crossed-out version when muted. Muted or at 0%, the cell is greyed out. Hovering shows the device name
-- The workspaces pill lists every monitor's workspaces; with two or more monitors, those on another monitor than the bar's are drawn as little monitors (a hairline outline shaped like the other chips, on a tiny stand), and the one showing there is outlined in the accent, and filled like the active chip while your pointer (the focus) is on that monitor colour
+- The workspaces pill lists every monitor's workspaces; with two or more monitors, those on another monitor than the bar's are drawn as little monitors (a hairline outline shaped like the other chips, on a tiny stand), and the one showing there is outlined in the accent colour, and filled like the active chip while your pointer (the focus) is on that monitor
 - Hovering a cell you can use (click or scroll) or a workspace number lifts it slightly with an elastic overshoot and lights it up; clicking a cell that does something presses it into the bar and springs it back up, with a flash and a ripple in its side's colour spreading from its edge (workspace numbers jump while pressed). Display-only cells (memory, disk, CPU, visualizer) stay still. GTK's CSS has no transforms, so cells move by trading top and bottom margin within 6px of headroom (the bar is 36px, cells 30px). `waybar/scripts/click.sh` runs the click actions and plays the jump, since waybar has no pressed state for its cells
 - The mic icon is always a mic, with a small badge at its lower right for the mic in use: laptop, headset, Bluetooth, webcam or USB mic. Like the volume cell it shows the level (updating as you scroll) and greys out at 0%; muted, it's crossed out and greyed (`waybar/scripts/mic.sh`). Most mics only report themselves as "Mic", so ones it can't tell apart (like a USB DAC cable with an inline mic) are named in the script's `KIND` list
 - **swaync** — full notification daemon + panel (`Mod+n`)
@@ -263,7 +266,7 @@ scrolls; it follows `playerctld` (the player you used last), like `playerctl`:
 Handled by `swayidle`, launched from `sway/scripts/idle.sh` (restarted on every sway start/reload):
 - Screen dims to 1% after **3 minutes** of inactivity
 - On battery: the laptop locks and suspends after **10 minutes** of inactivity
-- On the charger: the screen locks after **19 minutes** of inactivity and the display powers off 2 seconds later. It doesn't suspend by itself
+- On the charger: the screen locks after **19 minutes** of inactivity and the display powers off 2 seconds later. It doesn't suspend by itself. A computer without a battery counts as always on the charger
 - Brightness and the display come back on activity
 - Locks before sleep, with `Mod+Escape`, and via power menu (`Mod+Shift+Delete → Lock`)
 - Closing the lid does nothing, plugged in or not. Suspend from the power menu. Set by
@@ -298,7 +301,8 @@ Lock screen (`sway/scripts/lock.sh`):
   sway's, like every floating window: resize it with Mod + right-drag
   anywhere on the window (or drag that hairline)
 - It opens at 348x511 (350x513 with the border); a size you drag it to
-  stays, as sway applies the rule once per window
+  stays, as the watcher sizes each window only when it appears (and once more
+  300 ms later, since Chrome first asks for its tiled size)
 
 ## Usage Tracking (`desk aw-watcher`, `rust/src/aw.rs`)
 Daily per-app time in the ActivityWatch dashboard (`http://localhost:5600`).
