@@ -17,12 +17,12 @@ On Fedora:
 ```bash
 git clone https://github.com/whatiskeptiname/dotfiles.git ~/Documents/self/dotfiles
 cd ~/Documents/self/dotfiles
-sudo dnf install sway waybar swaylock swayidle rofi kitty jq gtk4-layer-shell cava playerctl \
-  rust cargo gtk4-devel gtk4-layer-shell-devel pulseaudio-libs-devel
-cargo build --release --manifest-path rust/Cargo.toml
+./install.sh --dry-run   # what it would change
+./install.sh             # packages, build, links; safe to run again
+./install.sh --check     # verify
 ```
 
-Then link the configs into `~/.config`: see [docs/install.md](docs/install.md) for every step, the optional parts and the full package list.
+It backs up anything in the way, and lists what needs you (a sudo password, logging in to Sway). Optional parts: `./install.sh --help`. Agents: see [AGENTS.md](AGENTS.md). The steps by hand: [docs/install.md](docs/install.md).
 
 ## Docs
 

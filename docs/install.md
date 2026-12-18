@@ -2,7 +2,7 @@
 
 [← README](../README.md)
 
-For Fedora. The steps link the files from a clone at `~/Documents/self/dotfiles`; change the paths for another place.
+For Fedora. `./install.sh` does all of this by itself (see `./install.sh --help`); these are the same steps by hand. They link the files from a clone at `~/Documents/self/dotfiles`; change the paths for another place.
 
 ## 1. Install dependencies
 
@@ -25,13 +25,14 @@ cargo build --release --manifest-path rust/Cargo.toml
 
 Install swayosd (Wayland OSD for volume/brightness):
 ```bash
-sudo dnf copr enable mochaa/swayosd
+sudo dnf copr enable phynecs/swayosd
 sudo dnf install swayosd
 ```
 
 Install swaync (notification center):
 ```bash
-sudo dnf install swaynotificationcenter
+sudo dnf copr enable erikreider/SwayNotificationCenter
+sudo dnf install SwayNotificationCenter
 ```
 
 Optional: SwayFX, a drop-in build of sway that adds rounded window corners,
@@ -85,17 +86,7 @@ mkdir -p ~/.config/waybar
 ```bash
 ln -s ~/Documents/self/dotfiles/sway/config                    ~/.config/sway/config
 ln -s ~/Documents/self/dotfiles/sway/environment               ~/.config/sway/environment
-ln -s ~/Documents/self/dotfiles/sway/scripts/burn-in.sh          ~/.config/sway/scripts/burn-in.sh
-ln -s ~/Documents/self/dotfiles/sway/scripts/charger-sound.sh    ~/.config/sway/scripts/charger-sound.sh
-ln -s ~/Documents/self/dotfiles/sway/scripts/battery-alert.sh    ~/.config/sway/scripts/battery-alert.sh
-ln -s ~/Documents/self/dotfiles/sway/scripts/idle.sh             ~/.config/sway/scripts/idle.sh
-ln -s ~/Documents/self/dotfiles/sway/scripts/lock.sh             ~/.config/sway/scripts/lock.sh
-ln -s ~/Documents/self/dotfiles/sway/scripts/powermenu.sh        ~/.config/sway/scripts/powermenu.sh
-ln -s ~/Documents/self/dotfiles/sway/scripts/notify-osd.sh       ~/.config/sway/scripts/notify-osd.sh
-ln -s ~/Documents/self/dotfiles/sway/scripts/window-switcher.sh  ~/.config/sway/scripts/window-switcher.sh
-ln -s ~/Documents/self/dotfiles/sway/scripts/tablet.sh           ~/.config/sway/scripts/tablet.sh
-ln -s ~/Documents/self/dotfiles/sway/scripts/panels-start.sh     ~/.config/sway/scripts/panels-start.sh
-ln -s ~/Documents/self/dotfiles/sway/scripts/brightness.sh       ~/.config/sway/scripts/brightness.sh
+for f in ~/Documents/self/dotfiles/sway/scripts/*.sh; do ln -sf "$f" ~/.config/sway/scripts/; done
 # The brightness popup's suns (sway/scripts/brightness.sh)
 mkdir -p ~/.local/share/icons/hicolor/scalable/status
 ln -s ~/Documents/self/dotfiles/icons/dotfiles-brightness-*-symbolic.svg ~/.local/share/icons/hicolor/scalable/status/
@@ -116,6 +107,8 @@ ln -s ~/Documents/self/dotfiles/waybar/config.jsonc ~/.config/waybar/config.json
 ln -s ~/Documents/self/dotfiles/waybar/style.css    ~/.config/waybar/style.css
 ln -s ~/Documents/self/dotfiles/waybar/colors       ~/.config/waybar/colors
 ln -s ~/Documents/self/dotfiles/waybar/scripts      ~/.config/waybar/scripts
+mkdir -p ~/.config/cava
+ln -s ~/Documents/self/dotfiles/cava/config         ~/.config/cava/config
 ```
 
 `colors/` and `scripts/` are linked as whole directories, so new waybar scripts
