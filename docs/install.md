@@ -10,8 +10,8 @@ For Fedora. `./install.sh` does all of this by itself (see `./install.sh --help`
 sudo dnf install sway waybar swaylock swayidle rofi kitty thunar jq libnotify \
   wireplumber brightnessctl pulseaudio-utils pavucontrol grim slurp swappy \
   copyq network-manager-applet blueman playerctl \
-  pipewire-utils sound-theme-freedesktop gtk4-layer-shell \
-  xdg-desktop-portal-wlr xdg-desktop-portal-gtk
+  pipewire-utils sound-theme-freedesktop gtk4-layer-shell ImageMagick pciutils \
+  xdg-desktop-portal-wlr xdg-desktop-portal-gtk wl-mirror wayvnc android-tools
 ```
 
 Build `desk` and `desk-ui`, the Rust programs behind the bar's cells, its
@@ -221,6 +221,7 @@ Log out and select **Sway** from your display manager, or run `sway` from a TTY.
 | `swayidle` | Idle management (auto-lock + display off) |
 | `rofi` | App launcher, window switcher, power menu |
 | `jq` | Parses `swaymsg`'s window tree for the window switcher (`Mod+Tab`); builds the JSON for the waybar script modules |
+| `ImageMagick` / `magick` | Frosts the wallpaper under the bar (`burn-in.sh`); without it no wallpaper is set |
 | `gtk4-layer-shell` | desk-ui's windows: the bar's menus and pomodoro panel (small popups by the bar), and Display settings |
 | `kitty` | Terminal emulator |
 | `starship` | Clean, minimal cross-shell prompt |
@@ -236,8 +237,9 @@ Log out and select **Sway** from your display manager, or run `sway` from a TTY.
 | App | Purpose |
 |-----|---------|
 | `wireplumber` / `wpctl` | Audio control (PipeWire) |
-| `pulseaudio-utils` / `pactl` | Mic mute toggle on the waybar mic icon |
-| `pavucontrol` | GUI mixer — clicking the waybar volume icon opens its Output Devices tab |
+| `pulseaudio-utils` / `pactl` | The volume and mic menus' device lists, the mic cell, and sharing computer audio in calls |
+| `pavucontrol` | GUI mixer — "Sound settings" in the volume and mic menus |
+| `pciutils` / `lspci` | The GPU cell's GPU names (read once, while the GPU is awake) |
 | `brightnessctl` | Brightness control |
 | `swayosd` | On-screen display for volume/brightness/mic |
 | `wayvnc` | Streams the tablet's virtual screen (display settings → Tablet screen) |
@@ -256,7 +258,6 @@ Log out and select **Sway** from your display manager, or run `sway` from a TTY.
 | `grim` | Wayland screen capture |
 | `slurp` | Region selection |
 | `swappy` | Screenshot annotation & save |
-| `gthumb` | Simple photo viewer & editor (crop, resize, color adjust) |
 
 ### Tray
 | App | Purpose |

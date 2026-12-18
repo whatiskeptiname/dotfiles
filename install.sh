@@ -143,7 +143,7 @@ PACKAGES=(sway:sway waybar:waybar swaylock:swaylock swayidle:swayidle rofi:rofi 
     pavucontrol:pavucontrol grim:grim slurp:slurp swappy:swappy copyq:copyq network-manager-applet:nm-applet
     blueman:blueman-applet playerctl:playerctl pipewire-utils:pw-play sound-theme-freedesktop gtk4-layer-shell
     xdg-desktop-portal-wlr xdg-desktop-portal-gtk cava:cava wl-mirror:wl-mirror wayvnc:wayvnc android-tools:adb
-    curl:curl unzip:unzip fontconfig:fc-list
+    ImageMagick:magick pciutils:lspci curl:curl unzip:unzip fontconfig:fc-list
     rust:rustc cargo:cargo gtk4-devel gtk4-layer-shell-devel pulseaudio-libs-devel)
 # copr:package:command
 COPRS=(phynecs/swayosd:swayosd:swayosd-server erikreider/SwayNotificationCenter:SwayNotificationCenter:swaync
