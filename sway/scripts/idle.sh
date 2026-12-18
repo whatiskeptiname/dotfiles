@@ -8,10 +8,16 @@
 # Both: dim at 3 min. Battery: suspend at 10. Charger: lock + display off at 19.
 # Checked when each timeout fires, so it follows whether the charger is connected
 # at that moment.
-ON_BATTERY='[ "$(cat /sys/class/power_supply/ADP0/online)" = 0 ]'
-ON_CHARGER='[ "$(cat /sys/class/power_supply/ADP0/online)" = 1 ]'
+# Without a charger (a desktop PC) it counts as always plugged in.
+here=$(dirname "$(readlink -f "$0")")
+if online=$("$here/charger.sh"); then
+    ON_BATTERY="[ \"\$(cat $online)\" = 0 ]"
+    ON_CHARGER="[ \"\$(cat $online)\" = 1 ]"
+else
+    ON_BATTERY=false ON_CHARGER=true
+fi
 
-pkill -x swayidle
+"$here/stop-own.sh" swayidle   # this session's, not another login's
 exec swayidle -w \
     timeout 180 'brightnessctl -s set 1%' resume 'brightnessctl -r' \
     timeout 600 "$ON_BATTERY && systemctl suspend" \
