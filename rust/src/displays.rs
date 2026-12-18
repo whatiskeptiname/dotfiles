@@ -81,6 +81,46 @@ pub fn tablet_script() -> PathBuf {
     paths::repo().join("sway/scripts/tablet.sh")
 }
 
+// ── HDMI port (hybrid laptops) ────────────────────────────────────────────
+// The HDMI port is wired to the NVIDIA card, which sway keeps awake while
+// it has it. "off" in this file makes sway/environment leave that card out
+// at the next login, so it can sleep (CUDA programs still wake and use it).
+// sway takes its GPUs once, at start: a change can't apply before then.
+
+pub fn hdmi_path() -> PathBuf {
+    home().join(".local/state/hdmi-port")
+}
+
+/// Whether the port is to be on from the next login: unless saved off.
+pub fn hdmi_saved(path: &Path) -> bool {
+    std::fs::read_to_string(path).map_or(true, |s| s.trim() != "off")
+}
+
+pub fn hdmi_save(path: &Path, on: bool) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(path, if on { "on\n" } else { "off\n" })
+}
+
+/// Whether this session's sway has the NVIDIA card (card0) and with it the
+/// port, from the WLR_DRM_DEVICES it was started with (desk-ui inherits it);
+/// None when sway wasn't given a list of GPUs: not a hybrid laptop.
+pub fn hdmi_live(devices: Option<&str>) -> Option<bool> {
+    let devices = devices.filter(|d| !d.is_empty())?;
+    Some(devices.split(':').any(|d| d.ends_with("/card0")))
+}
+
+/// What the switch means now: SAVED is the setting, LIVE this session.
+pub fn hdmi_hint(saved: bool, live: bool) -> &'static str {
+    match (saved, live) {
+        (true, true) => "On: plug in a monitor any time. It keeps the NVIDIA card awake (about 4 W)",
+        (false, false) => "Off: the NVIDIA card can sleep; CUDA programs such as training still use it. The port stays dark",
+        (false, true) => "Turns off at your next login. Until then the port works",
+        (true, false) => "Turns on at your next login. Until then the port stays dark",
+    }
+}
+
 /// The saved state: {"outputs": {id: settings}, "disabled": [id], "duplicate": bool}.
 pub fn load_state(path: &Path) -> Value {
     let mut state = std::fs::read_to_string(path).ok()
@@ -845,6 +885,38 @@ pub fn local_address() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hdmi_port_is_on_unless_saved_off() {
+        let dir = std::env::temp_dir().join(format!("desk-hdmi-{}", std::process::id()));
+        let file = dir.join("state/hdmi-port");
+        assert!(hdmi_saved(&file), "no file: on");
+        hdmi_save(&file, false).unwrap();
+        assert!(!hdmi_saved(&file));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "off\n");
+        hdmi_save(&file, true).unwrap();
+        assert!(hdmi_saved(&file));
+        std::fs::write(&file, "garbage").unwrap();
+        assert!(hdmi_saved(&file), "anything but off: on");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn hdmi_port_live_from_the_gpus_sway_was_given() {
+        assert_eq!(hdmi_live(Some("/dev/dri/card1:/dev/dri/card0")), Some(true));
+        assert_eq!(hdmi_live(Some("/dev/dri/card1")), Some(false));
+        assert_eq!(hdmi_live(Some("")), None);
+        assert_eq!(hdmi_live(None), None);
+    }
+
+    #[test]
+    fn hdmi_hint_says_when_a_change_applies() {
+        assert!(hdmi_hint(true, true).starts_with("On:"));
+        assert!(hdmi_hint(false, false).starts_with("Off:"));
+        assert!(hdmi_hint(false, false).contains("CUDA"));
+        assert!(hdmi_hint(false, true).contains("next login"));
+        assert!(hdmi_hint(true, false).contains("next login"));
+    }
 
     // tests/fixtures/displays/python-decisions.json: what displays.py
     // decided (recorded from it at commit b1b6470, with sway's outputs,

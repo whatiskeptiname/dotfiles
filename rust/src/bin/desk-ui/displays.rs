@@ -204,6 +204,8 @@ impl Displays {
         let settings = gtk::Box::new(gtk::Orientation::Vertical, 10);
         content.append(&settings);
         content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        let hdmi_box = gtk::Box::new(gtk::Orientation::Vertical, 10);
+        content.append(&hdmi_box);
         let tablet_box = gtk::Box::new(gtk::Orientation::Vertical, 10);
         content.append(&tablet_box);
 
@@ -211,6 +213,7 @@ impl Displays {
             window, colors, state: RefCell::new(state), canvas, multi_label, multi_slot, mirror_hint,
             banner, banner_text, error, settings, tablet: RefCell::new(None),
         });
+        me.build_hdmi(&hdmi_box);
         me.build_tablet(&tablet_box);
 
         let m = me.clone();
@@ -589,6 +592,28 @@ impl Displays {
     }
 
     // ── tablet screen ──
+
+    /// The HDMI port switch, on hybrid laptops only (sway was given a list
+    /// of GPUs): saved for sway/environment, so it applies from the next
+    /// login, and the hint says so while this session differs.
+    fn build_hdmi(&self, b: &gtk::Box) {
+        let Some(live) = d::hdmi_live(std::env::var("WLR_DRM_DEVICES").ok().as_deref()) else {
+            b.set_visible(false);
+            return;
+        };
+        b.append(&label("HDMI port", &["section"]));
+        let path = d::hdmi_path();
+        let saved = d::hdmi_saved(&path);
+        let switch = gtk::Switch::builder().active(saved).valign(gtk::Align::Center).build();
+        let hint = self.add_row("Use the HDMI port", switch.upcast_ref(), Some(d::hdmi_hint(saved, live)), Some(b))
+            .expect("a hint");
+        hint.set_wrap(true);
+        switch.connect_active_notify(move |s| match d::hdmi_save(&path, s.is_active()) {
+            Ok(()) => hint.set_label(d::hdmi_hint(s.is_active(), live)),
+            Err(e) => hint.set_label(&format!("Couldn't save the setting: {e}")),
+        });
+        b.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+    }
 
     fn build_tablet(self: &Rc<Self>, t: &gtk::Box) {
         t.append(&label("Tablet screen", &["section"]));

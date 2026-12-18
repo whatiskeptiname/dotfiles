@@ -1,2 +1,13 @@
+# Sourced by Fedora's start-sway at login, every variable exported. For a
+# hybrid laptop: the other GPU is card1 (sway draws on it), NVIDIA is card0
+# and drives the HDMI port. While sway has card0 that card stays awake, so
+# the display settings' "HDMI port" switch can save "off" in
+# ~/.local/state/hdmi-port: sway then gets card1 only, and the NVIDIA card
+# sleeps until a CUDA program (training) wakes it; the port stays dark.
+# sway takes its GPUs once, at start: a change applies from the next login.
 WLR_DRM_DEVICES=/dev/dri/card1:/dev/dri/card0
+if [ "$(cat "$HOME/.local/state/hdmi-port" 2>/dev/null)" = off ]; then
+    WLR_DRM_DEVICES=/dev/dri/card1
+fi
+# sway refuses to start while NVIDIA's driver is loaded, even unused, without it.
 SWAY_EXTRA_ARGS=--unsupported-gpu

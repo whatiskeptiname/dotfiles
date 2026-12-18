@@ -46,6 +46,16 @@ so two of them get only the other GPU's driver:
 `cat /sys/bus/pci/devices/0000:01:00.0/power/runtime_status` shows whether
 the NVIDIA card is `active` or `suspended`.
 
+### HDMI port switch: let the NVIDIA card sleep
+
+sway itself keeps the NVIDIA card awake (about 4 W) while it has it for the
+HDMI port. The display settings (`Mod+Shift+p`) have an **HDMI port** switch.
+Off, `sway/environment` gives sway only card1 from the next login: the card
+sleeps until a CUDA program (training, `nvidia-smi`) wakes it, and the HDMI
+port stays dark. sway takes its GPUs once, when it starts, so the switch
+can't take effect before the next login; its hint says so meanwhile. It's
+saved in `~/.local/state/hdmi-port` (`off`, or `on`; no file is on).
+
 ### Default output lines (1080p external)
 
 | Output | Resolution | Refresh | Position | Scale |
