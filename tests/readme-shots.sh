@@ -1,5 +1,6 @@
 #!/bin/bash
-# Takes the README's screenshots (images/*.png) in the hidden test session:
+# Takes the screenshots in README.md and docs/features.md (images/*.png) in the
+# hidden test session:
 # the desktop with three terminals, and close-ups of the volume menu, the
 # pomodoro panel, the window switcher, the notifications and Display
 # settings. Nothing of the real desktop is in them: a scratch home, user

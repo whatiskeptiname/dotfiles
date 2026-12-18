@@ -10,7 +10,7 @@
 //!                               an app with no window (music in the
 //!                               background)
 //! Unfocused windows that aren't playing anything count as nothing, as with
-//! every mainstream tracker. See "Usage Tracking" in the README.
+//! every mainstream tracker. See "Usage Tracking" in docs/features.md.
 
 use serde_json::{Value, json};
 use std::collections::HashSet;
