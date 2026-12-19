@@ -2,7 +2,8 @@
 //! cell runs. The menu (desk-ui menu) stays running so it opens at once:
 //! this only signals it (SIGUSR1 out, SIGUSR2 in, SIGWINCH light), and
 //! starts it if it isn't running. `desk menu --list` prints what the menus
-//! would show.
+//! would show; `desk menu --restore-tuning` (sway runs it at login) turns
+//! off again the sound tunings switched off in the menu.
 
 use crate::audio::{self, Direction};
 use crate::{backlight, paths, run};
@@ -30,6 +31,9 @@ fn list() {
         println!("{} level {}%", d.name(), l.level);
         println!("{} {}", d.name(), if l.sharing { "sharing" } else { "not sharing" });
         println!("{} {}", d.name(), if l.muted { "muted" } else { "not muted" });
+        if let Some(t) = &l.tuning {
+            println!("{} tuning {} {}", d.name(), t.name, if t.on { "on" } else { "off" });
+        }
         for e in l.entries {
             println!("{} {} {} {} | {} {}", d.name(), if e.active { "*" } else { " " }, e.icon, e.label, e.device,
                      e.port.unwrap_or_default());
@@ -43,8 +47,12 @@ pub fn run(args: &[String]) -> i32 {
         list();
         return 0;
     }
+    if which == "--restore-tuning" {
+        audio::restore_tunings();
+        return 0;
+    }
     let Some(signal) = signal_for(which) else {
-        eprintln!("usage: desk menu out|in|light|--list");
+        eprintln!("usage: desk menu out|in|light|--list|--restore-tuning");
         return 2;
     };
     if let Some(pid) = running() {

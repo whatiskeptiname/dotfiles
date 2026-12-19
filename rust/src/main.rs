@@ -16,7 +16,8 @@ const USAGE: &str = "usage: desk COMMAND
   meet        --watch COMMANDS: runs sway COMMANDS on Google Meet's pop-out
               window when it opens (runs until sway ends)
   menu        out|in|light: open or close the volume, mic or brightness menu;
-              --list: what they'd show
+              --list: what they'd show; --restore-tuning: turn off again the
+              sound tunings switched off in the menu (at login)
   pomodoro    status|--watch [SEP]: the bar's clock and pomodoro timer,
               once or for as long as the bar runs it
   theme       HUE: the bar's colours for a hue (degrees)";

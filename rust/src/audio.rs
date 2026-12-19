@@ -57,6 +57,65 @@ pub struct Listing {
     pub level: u32,
     /// Whether share-audio.sh is on.
     pub sharing: bool,
+    /// The tuning filter in front of the default output, if it has one.
+    pub tuning: Option<Tuning>,
+}
+
+/// One of sound/pipewire's tuning filters (a WirePlumber smart filter):
+/// its smart-filter name, PipeWire id, and whether it's on.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tuning {
+    pub name: String,
+    pub id: String,
+    pub on: bool,
+}
+
+/// A smart filter's target, `{ key = "value" ... }` (PipeWire's relaxed
+/// JSON, as pactl shows filter.smart.target), as key/value pairs.
+pub fn target_rules(target: &str) -> Vec<(String, String)> {
+    static RULE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#""?([\w.\-]+)"?\s*[=:]\s*(?:"([^"]*)"|([^\s,}"]+))"#).unwrap());
+    RULE.captures_iter(target).map(|c| {
+        let value = c.get(2).or_else(|| c.get(3)).map_or("", |m| m.as_str());
+        (c[1].to_string(), value.to_string())
+    }).collect()
+}
+
+/// The smart filter whose target matches `device` (all its rules hold).
+fn tuning_for(devices: &[Value], device: &Value) -> Option<Tuning> {
+    let props = &device["properties"];
+    devices.iter().map(|d| &d["properties"]).find(|f| {
+        f["filter.smart"] == "true" && {
+            let rules = target_rules(f["filter.smart.target"].as_str().unwrap_or(""));
+            !rules.is_empty() && rules.iter().all(|(k, v)| props[k.as_str()].as_str() == Some(v))
+        }
+    }).map(|f| Tuning {
+        name: f["filter.smart.name"].as_str().unwrap_or("").to_string(),
+        id: f["object.id"].as_str().unwrap_or("").to_string(),
+        on: true,
+    })
+}
+
+pub fn tuning_path() -> std::path::PathBuf {
+    std::env::var_os("HOME").map_or_else(|| "/".into(), std::path::PathBuf::from).join(".local/state/sound-tuning")
+}
+
+/// The tunings turned off in the sound menu: one name a line.
+pub fn tunings_off(path: &std::path::Path) -> std::collections::HashSet<String> {
+    std::fs::read_to_string(path).unwrap_or_default().lines().map(str::trim)
+        .filter(|l| !l.is_empty()).map(String::from).collect()
+}
+
+pub fn save_tuning(path: &std::path::Path, name: &str, on: bool) -> std::io::Result<()> {
+    let mut off: Vec<String> = tunings_off(path).into_iter().filter(|n| n != name).collect();
+    if !on {
+        off.push(name.to_string());
+    }
+    off.sort();
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(path, off.iter().map(|n| format!("{n}\n")).collect::<String>())
 }
 
 /// A device's volume in percent: its loudest channel.
@@ -185,6 +244,7 @@ pub fn listing(direction: Direction, devices: &Value, default: &str, icons: &Val
         muted: default_dev.is_some_and(|d| d["mute"] == true),
         level: default_dev.map_or(0, volume_percent),
         sharing: devices.iter().any(|d| d["name"] == share),
+        tuning: default_dev.and_then(|d| tuning_for(devices, d)),
     }
 }
 
@@ -239,7 +299,41 @@ pub fn load(direction: Direction) -> Listing {
     let devices: Value = serde_json::from_str(&devices.join().unwrap_or_default()).unwrap_or(Value::Null);
     let config = crate::barconf::runtime();
     let kinds = mic_kinds(&std::fs::read_to_string(crate::paths::repo().join("waybar/scripts/mic.sh")).unwrap_or_default());
-    listing(direction, &devices, &default, &config["pulseaudio"]["format-icons"], &kinds)
+    let mut list = listing(direction, &devices, &default, &config["pulseaudio"]["format-icons"], &kinds);
+    if let Some(t) = list.tuning.as_mut() {
+        t.on = !tunings_off(&tuning_path()).contains(&t.name);
+        if !t.on {
+            // PipeWire forgets it when it restarts; saying it again is harmless.
+            set_filter_disabled(&t.id, true);
+        }
+    }
+    list
+}
+
+/// WirePlumber leaves a smart filter out (or puts it back) at once, also
+/// for what's playing, when its "filters" metadata says so.
+fn set_filter_disabled(id: &str, disabled: bool) {
+    run::output(&["pw-metadata", "-n", "filters", id, "filter.smart.disabled", if disabled { "true" } else { "false" }]);
+}
+
+/// Turns a tuning filter on or off, now and at later logins.
+pub fn set_tuning(tuning: &Tuning, on: bool) {
+    let _ = save_tuning(&tuning_path(), &tuning.name, on);
+    set_filter_disabled(&tuning.id, !on);
+}
+
+/// Turns off again the tunings saved as off (at login: PipeWire forgets).
+pub fn restore_tunings() {
+    let off = tunings_off(&tuning_path());
+    if off.is_empty() {
+        return;
+    }
+    let devices: Value = serde_json::from_str(&pactl(&["-f", "json", "list", "sinks"])).unwrap_or(Value::Null);
+    for p in devices.as_array().into_iter().flatten().map(|d| &d["properties"]) {
+        if p["filter.smart"] == "true" && p["filter.smart.name"].as_str().is_some_and(|n| off.contains(n)) {
+            set_filter_disabled(p["object.id"].as_str().unwrap_or(""), true);
+        }
+    }
 }
 
 /// What's playing now, and whether calls hear each.
@@ -351,6 +445,52 @@ mod tests {
         let got: Vec<String> = listing(Direction::Out, &sinks, "alsa_output.speakers", &Value::Null, &HashMap::new())
             .entries.into_iter().map(|e| e.device).collect();
         assert_eq!(got, ["alsa_output.speakers", "effect_input.headphones-3d"]);
+    }
+
+    #[test]
+    fn reads_a_filters_target() {
+        let pair = |k: &str, v: &str| (k.to_string(), v.to_string());
+        assert_eq!(target_rules(r#"{ alsa.components = "USB31b2:0111" media.class = "Audio/Sink" }"#),
+                   [pair("alsa.components", "USB31b2:0111"), pair("media.class", "Audio/Sink")]);
+        assert_eq!(target_rules(r#"{ "node.name": "x,y" }"#), [pair("node.name", "x,y")]);
+        assert_eq!(target_rules("{ node.name = plain }"), [pair("node.name", "plain")]);
+        assert!(target_rules("").is_empty());
+    }
+
+    #[test]
+    fn finds_the_tuning_in_front_of_the_default_output() {
+        let speakers = "HDA:10ec0257,17aa3dfa,00100001";
+        let sinks = serde_json::json!([
+            {"name": "alsa_output.speakers", "description": "Speakers", "ports": [],
+             "properties": {"alsa.components": speakers, "media.class": "Audio/Sink"}},
+            {"name": "alsa_output.usb-ew300", "description": "EW300", "ports": [],
+             "properties": {"alsa.components": "USB31b2:0111", "media.class": "Audio/Sink"}},
+            {"name": "alsa_output.hdmi", "description": "HDMI", "ports": [], "properties": {"media.class": "Audio/Sink"}},
+            {"name": "effect_input.speakers", "properties": {"filter.smart": "true", "filter.smart.name": "speakers",
+             "object.id": "43", "filter.smart.target": format!("{{ alsa.components = \"{speakers}\" }}")}},
+            {"name": "effect_input.ew300", "properties": {"filter.smart": "true", "filter.smart.name": "ew300",
+             "object.id": "45", "filter.smart.target": "{ alsa.components = \"USB31b2:0111\" media.class = \"Audio/Sink\" }"}},
+            {"name": "effect_input.headphones-3d", "description": "Headphones 3D (Atmos)", "ports": [],
+             "properties": {"object.id": "47"}}]);
+        let at = |default: &str| listing(Direction::Out, &sinks, default, &Value::Null, &HashMap::new()).tuning;
+        assert_eq!(at("alsa_output.speakers"), Some(Tuning { name: "speakers".into(), id: "43".into(), on: true }));
+        assert_eq!(at("alsa_output.usb-ew300").map(|t| t.name), Some("ew300".into()));
+        assert_eq!(at("alsa_output.hdmi"), None);
+        assert_eq!(at("effect_input.headphones-3d"), None);
+    }
+
+    #[test]
+    fn remembers_which_tunings_are_off() {
+        let dir = std::env::temp_dir().join(format!("desk-tuning-{}", std::process::id()));
+        let path = dir.join("state/sound-tuning");
+        assert!(tunings_off(&path).is_empty());
+        save_tuning(&path, "speakers", false).unwrap();
+        save_tuning(&path, "ew300", false).unwrap();
+        save_tuning(&path, "ew300", false).unwrap();
+        save_tuning(&path, "speakers", true).unwrap();
+        assert_eq!(tunings_off(&path), std::collections::HashSet::from(["ew300".to_string()]));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "ew300\n");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

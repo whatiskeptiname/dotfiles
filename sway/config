@@ -293,6 +293,8 @@ exec $HOME/.config/sway/scripts/battery-alert.sh
 # brightness icon) and the pomodoro panel (right-click the clock), kept
 # running so they open instantly; restarted on reload to pick up changes.
 exec_always $HOME/.config/sway/scripts/panels-start.sh
+# Sound tunings switched off in the output menu stay off (PipeWire forgets).
+exec $HOME/.config/waybar/scripts/desk menu --restore-tuning
 # Keeps "Show only on ..." as screens are plugged in or out and offers the
 # display settings when a new one is connected.
 exec $HOME/.config/waybar/scripts/desk displays --watch

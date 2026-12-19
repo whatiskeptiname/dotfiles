@@ -42,6 +42,7 @@ const VOLUME_ICONS: [&str; 3] = ["\u{f057f}", "\u{f0580}", "\u{f057e}"]; // low,
 const SPEAKER: &str = "\u{f057e}";
 const SPEAKER_MUTED: &str = "\u{f075f}";
 const MIC_MUTED: &str = "\u{f036d}";
+const TUNING: &str = "\u{f066a}"; // mixer sliders
 
 /// Audio changes run off the GTK thread, one at a time, so a click never
 /// waits on pactl and the menu never freezes (sharing loads ~8 modules).
@@ -466,6 +467,24 @@ impl Menu {
             }
         });
         *self.mute.borrow_mut() = Some((mute, icon));
+
+        if let Some(tuning) = list.tuning.clone() {
+            // The tuning filter in front of this output (sound/pipewire):
+            // the speakers' Dolby-style chain or the EW300's correction.
+            let row = switch_row();
+            row.append(&gtk::Label::builder().label(TUNING).css_classes(["icon"]).build());
+            row.append(&gtk::Label::builder().label("Sound tuning").xalign(0.0).hexpand(true).css_classes(["name"]).build());
+            let switch = gtk::Switch::builder().active(tuning.on).valign(gtk::Align::Center).build();
+            switch.connect_active_notify(move |s| {
+                let (tuning, on) = (tuning.clone(), s.is_active());
+                std::thread::spawn(move || {
+                    let _one = AUDIO.lock();
+                    audio::set_tuning(&tuning, on);
+                });
+            });
+            row.append(&switch);
+            p.append(&row);
+        }
 
         if direction == Direction::In {
             // Turn sharing on or off (share-audio.sh); the list then shows

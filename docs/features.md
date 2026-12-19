@@ -154,6 +154,14 @@ PipeWire reads them when it starts (log in again, or
     plays.
   - Neither is offered as an output; the sound menu leaves them out.
   - On another laptop or with other earphones they do nothing.
+- **Sound tuning switch** in the output menu (click the speaker icon), under
+  Mute:
+  - It turns off the tuning in front of the current output (the speakers' or
+    the EW300's), at once, even for what's playing.
+  - It's shown only when that output has one.
+  - Its state is kept in `~/.local/state/sound-tuning`; sway puts it back at
+    login (`desk menu --restore-tuning`), since PipeWire forgets it when it
+    restarts.
 - **Headphones 3D (Atmos)**, an output in the sound menu:
   - Places 5.1/7.1 sound from games and films around your head using the
     Dolby Atmos for Headphones profile (an HRIR from HeSuVi).
