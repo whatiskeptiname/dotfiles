@@ -146,6 +146,17 @@ PipeWire reads them when it starts (log in again, or
   - LSP's limiter holds peaks at −1 dB, so nothing distorts.
   - The 3.5 mm jack shares the device, so headphones plugged in there get the
     tuning too.
+  - Loudness: how much louder it plays depends on the music, because the
+    compressor lifts only what's quiet and the widening adds level only
+    where the two channels differ:
+    - wide or quiet music comes out up to ~4 dB louder (pink noise at
+      −20 dB: +4.2 LU, of which widening +2.1, compressor +1.3, EQ +0.6,
+      bass +0.2);
+    - loud, already-compressed music (most YouTube) comes out about as loud.
+
+    At high volume, set the slider lower rather than the speakers working
+    harder. The makeup gain (`comp:mk`) sets the level: 1.16 lifts quiet
+    sound 3 dB, 2.0 lifts it 7.7 dB.
 - **EW300 correction** (`61-ew300.conf`, Simgot EW300 DSP over USB-C):
   AutoEQ's parametric EQ from Kazi's measurement. It's a small change: about
   +4 dB near 7.5 kHz, and a little less bass and low-mids.
@@ -158,16 +169,20 @@ PipeWire reads them when it starts (log in again, or
   Mute:
   - It turns off the tuning in front of the current output (the speakers' or
     the EW300's), at once, even for what's playing.
+  - Off, the sound goes straight to the device, exactly as without these
+    files: on real music, every sample arrives unchanged.
   - It's shown only when that output has one.
   - Its state is kept in `~/.local/state/sound-tuning`; sway puts it back at
     login (`desk menu --restore-tuning`), since PipeWire forgets it when it
     restarts.
-- **Headphones 3D (Atmos)**, an output in the sound menu:
+- **Headphones 3D (Atmos)**, an output in the sound menu, with its own icon (a
+  "3D" in turning arrows) there and on the bar:
   - Places 5.1/7.1 sound from games and films around your head using the
     Dolby Atmos for Headphones profile (an HRIR from HeSuVi).
   - Stereo plays as two speakers in front of you.
-  - It plays on the default output, so with the EW300 plugged in it goes
-    through their correction as well.
+  - It plays on to the next output (the EW300 when they're plugged in), so it
+    goes through their correction as well. It's made for headphones: on the
+    speakers it only sounds odd.
   - `sound/atmos.sh` (or `./install.sh --with atmos`) sets it up:
     - It downloads HeSuVi's official release from SourceForge (27 MB) and
       checks its checksum.
@@ -180,8 +195,8 @@ PipeWire reads them when it starts (log in again, or
 - Tuning by ear: change a value live, and copy it into the file once it
   sounds right, e.g.
   `pw-cli s effect_input.speakers Props '{ params = [ "comp:mk" 1.46 ] }'`
-  (quiet sound +5 dB instead of +3; ×2 gives +7.7). `pw-dump effect_input.speakers` lists
-  every control.
+  (quiet sound +5 dB instead of +3). `pw-dump effect_input.speakers` lists
+  every control. A restart of PipeWire goes back to the file's values.
 - Cost: PipeWire uses 2–3% of one CPU core while sound plays through them,
   and nothing when idle.
 

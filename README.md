@@ -9,6 +9,7 @@ Sway + Waybar on Fedora (Wayland), with the bar's cells, menus and panels writte
 - **Display settings** (`Mod+Shift+p`): arrange screens, resolution, scale, duplicate, and an Android tablet as a second screen
 - **Light on the machine:** about 1 s of CPU a minute at idle (`desk` and `desk-ui`, in `rust/`)
 - **Battery care:** low-battery alerts, sleep before it runs out, an 80% charge limit
+- **Sound tuning:** a Dolby-style chain for the laptop speakers, an EQ correction for in-ear monitors, and a 3D headphone output (PipeWire filters, switchable in the volume menu)
 
 ## Install
 
