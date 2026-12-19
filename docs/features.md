@@ -141,7 +141,7 @@ PipeWire reads them when it starts (log in again, or
     body, tames boxiness and harshness, and adds air.
   - Calf's bass enhancer adds harmonics, so bass is heard even where the
     speakers can't play it.
-  - LSP's compressor makes quiet passages louder (+7.7 dB below −18 dB).
+  - LSP's compressor makes quiet passages louder (about +3 dB below −18 dB).
   - A widener stretches the stereo image.
   - LSP's limiter holds peaks at −1 dB, so nothing distorts.
   - The 3.5 mm jack shares the device, so headphones plugged in there get the
@@ -179,8 +179,8 @@ PipeWire reads them when it starts (log in again, or
   surround systems.
 - Tuning by ear: change a value live, and copy it into the file once it
   sounds right, e.g.
-  `pw-cli s effect_input.speakers Props '{ params = [ "comp:mk" 1.5 ] }'`
-  (makeup gain ×1.5 instead of ×2). `pw-dump effect_input.speakers` lists
+  `pw-cli s effect_input.speakers Props '{ params = [ "comp:mk" 1.46 ] }'`
+  (quiet sound +5 dB instead of +3; ×2 gives +7.7). `pw-dump effect_input.speakers` lists
   every control.
 - Cost: PipeWire uses 2–3% of one CPU core while sound plays through them,
   and nothing when idle.

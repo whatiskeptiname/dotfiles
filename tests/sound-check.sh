@@ -5,7 +5,7 @@
 #   - the speaker tuning and the EW300 correction sit in front of their own
 #     device by themselves, and neither becomes the default output
 #   - EW300: 7.5 kHz comes out ~3.9 dB louder than 1 kHz (AutoEQ's lift)
-#   - speakers: quiet sound comes out louder, peaks stop at -1 dB, and the
+#   - speakers: quiet sound comes out ~3 dB louder, peaks stop at -1 dB, and the
 #     widening puts some of the left channel, inverted, on the right
 #   - Headphones 3D plays through the EW300 correction and places a
 #     front-left sound left (with a made-up 14-channel profile, so it needs
@@ -39,10 +39,15 @@ between "$(awk -v a="$a" -v b="$b" 'BEGIN { print b - a }')" 3.0 4.8 ||
 
 # speakers: input peaks -40 dB and 0 dB
 read -r _ qp _ _ < <(level fake_speakers -- --target fake_speakers "$t/quiet.wav")
-between "$qp" -35 -30 || no "speakers: a -40 dB tone came out at $qp dB peak, wanted louder (~-32)"
+between "$qp" -38.5 -35.5 || no "speakers: a -40 dB tone came out at $qp dB peak, wanted ~3 dB louder (~-37)"
 read -r _ lp rr _ < <(level fake_speakers -- --target fake_speakers "$t/loud.wav")
-between "$lp" -1.5 -0.8 || no "speakers: a full-scale tone peaked at $lp dB, wanted -1"
+between "$lp" -4 -0.8 || no "speakers: a full-scale tone peaked at $lp dB, wanted under -1"
 between "$rr" -30 -10 || no "speakers: the widening put $rr dB of the left on the right"
+# The limiter: with the boost turned up to +12 dB (here only), peaks still stop at -1 dB
+sid=$(pw-dump | jq -r '.[] | select(.info.props["node.name"] == "effect_input.speakers") | .id')
+pw-cli s "$sid" Props '{ params = [ "comp:mk" 4.0 ] }' > /dev/null; sleep 0.3
+read -r _ lp _ _ < <(level fake_speakers -- --target fake_speakers "$t/loud.wav")
+between "$lp" -1.5 -0.8 || no "speakers: boosted, a full-scale tone peaked at $lp dB, wanted the limiter's -1"
 
 # 3D: front-left only, through the EW300 correction
 pw-play --target effect_input.headphones-3d --channels 8 --channel-map FL,FR,FC,LFE,RL,RR,SL,SR "$t/fl8.wav" & p=$!
