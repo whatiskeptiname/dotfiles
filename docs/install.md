@@ -11,7 +11,8 @@ sudo dnf install sway waybar swaylock swayidle rofi kitty thunar jq libnotify \
   wireplumber brightnessctl pulseaudio-utils pavucontrol grim slurp swappy \
   copyq network-manager-applet blueman playerctl \
   pipewire-utils sound-theme-freedesktop gtk4-layer-shell ImageMagick pciutils \
-  xdg-desktop-portal-wlr xdg-desktop-portal-gtk wl-mirror wayvnc android-tools
+  xdg-desktop-portal-wlr xdg-desktop-portal-gtk wl-mirror wayvnc android-tools \
+  pipewire-module-filter-chain-lv2 lsp-plugins-lv2 calf 7zip
 ```
 
 Build `desk` and `desk-ui`, the Rust programs behind the bar's cells, its
@@ -145,6 +146,16 @@ Beside an NVIDIA card it gets only the other GPU's Vulkan driver, like swaync
 The window switcher's look is `rofi/switcher.rasi` (over `spotlight.rasi`),
 found next to `window-switcher.sh`.
 
+### Sound tuning
+The speaker tuning and the EW300 correction ([features](features.md#sound-tuning-sound)),
+and optionally the Headphones 3D output (downloads its profile, 27 MB):
+```bash
+mkdir -p ~/.config/pipewire/pipewire.conf.d
+ln -s ~/Documents/self/dotfiles/sound/pipewire/*.conf ~/.config/pipewire/pipewire.conf.d/
+~/Documents/self/dotfiles/sound/atmos.sh
+systemctl --user restart pipewire   # or log in again
+```
+
 ## 6. Symlink starship config
 
 ```bash
@@ -253,6 +264,9 @@ Log out and select **Sway** from your display manager, or run `sway` from a TTY.
 | `sound-theme-freedesktop` | The sound files those use (`/usr/share/sounds/freedesktop/stereo/`) |
 | `playerctl` | MPRIS media control — its `playerctld` daemon (autostarted by sway) stands for the player you used last, which the waybar music cell (`desk media`) follows |
 | `cava` | Audio spectrum analyzer — feeds the waybar music cell's visualizer |
+| `pipewire-module-filter-chain-lv2` | Lets PipeWire's filters load LV2 plugins (the speaker tuning) |
+| `lsp-plugins-lv2`, `calf` | The speaker tuning's compressor and limiter (LSP) and bass enhancer (Calf) |
+| `7zip` / `7z` | Unpacks HeSuVi for the Headphones 3D profile (`sound/atmos.sh`) |
 
 ### Screenshot
 | App | Purpose |

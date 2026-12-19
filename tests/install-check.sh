@@ -23,6 +23,10 @@ inst > "$h/1.log" 2>&1; e=$?
 [[ $(readlink "$h/.config/sway/config") == "$repo/sway/config" ]] || no "sway/config isn't linked"
 [[ $(readlink "$h/.config/waybar/scripts") == "$repo/waybar/scripts" ]] || no "waybar/scripts isn't linked"
 [[ $(readlink "$h/.config/cava/config") == "$repo/cava/config" ]] || no "cava/config isn't linked"
+for f in "$repo"/sound/pipewire/*.conf; do
+    [[ $(readlink "$h/.config/pipewire/pipewire.conf.d/$(basename "$f")") == "$f" ]] || no "sound/pipewire/$(basename "$f") isn't linked"
+done
+grep -q 'restart pipewire' "$h/1.log" || no "the first run didn't say PipeWire needs a restart"
 for f in "$repo"/sway/scripts/*.sh; do
     [[ $(readlink "$h/.config/sway/scripts/$(basename "$f")") == "$f" ]] || no "sway/scripts/$(basename "$f") isn't linked"
 done
@@ -31,6 +35,7 @@ done
 [[ $(grep -c 'starship init bash' "$h/.bashrc") == 1 && $(head -1 "$h/.bashrc") == 'export A=1' ]] || no "~/.bashrc: $(cat "$h/.bashrc")"
 
 inst > "$h/2.log" 2>&1
+grep -q 'restart pipewire' "$h/2.log" && no "a second run asked for a PipeWire restart again"
 grep -q '^Changed: 0 ' "$h/2.log" || no "a second run changed things: $(grep -E '^(\+|Changed)' "$h/2.log" | head -5)"
 [[ $(grep -c 'starship init bash' "$h/.bashrc") == 1 ]] || no "a second run added the prompt again"
 

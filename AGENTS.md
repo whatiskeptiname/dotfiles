@@ -25,7 +25,9 @@ which can live anywhere.
 
 Hardware-specific parts are applied only where they fit: `sway/environment`
 (a hybrid laptop, other GPU as card1, NVIDIA as card0) and the swaync
-drop-in (AMD beside NVIDIA). Details: `docs/install.md`, `docs/multi-monitor.md`.
+drop-in (AMD beside NVIDIA). The sound filters (`sound/pipewire/`) apply
+only to their own device (the Legion's speakers, the Simgot EW300 DSP) and
+do nothing elsewhere. Details: `docs/install.md`, `docs/multi-monitor.md`.
 
 ## Layout
 
@@ -35,6 +37,7 @@ drop-in (AMD beside NVIDIA). Details: `docs/install.md`, `docs/multi-monitor.md`
 | `waybar/` | The bar's config, style and scripts; `waybar/scripts/desk` and `desk-ui` link to `rust/target/release/` |
 | `rust/` | `desk` (bar cells, watchers) and `desk-ui` (GTK 4 windows) |
 | `rofi/`, `swaync/`, `swayosd/`, `cava/`, `starship/`, `icons/` | Launcher, notifications, popups, visualiser, prompt, icons |
+| `sound/` | PipeWire filters: speaker tuning, EW300 correction, Headphones 3D (`atmos.sh` downloads its profile) |
 | `activitywatch/`, `claude/`, `system/` | Optional: usage tracking, Claude Code hooks, udev and logind files |
 | `tests/` | Checks; most run in a hidden headless sway |
 | `bench/` | CPU and memory benchmarks, results in `bench/results/` |

@@ -13,6 +13,8 @@
 #   --no-services    skip systemctl --user
 #   --with LIST      optional parts, comma-separated:
 #                      activitywatch  usage tracking (downloads aw-server-rust)
+#                      atmos          the Atmos profile for the Headphones 3D output
+#                                     (downloads HeSuVi, 27 MB; sound/atmos.sh)
 #                      claude         Claude Code notification hooks
 #                      battery-limit  80% charge limit (Lenovo; sudo)
 #                      lid-ignore     closing the lid does nothing (sudo)
@@ -41,11 +43,11 @@ while (( $# )); do
 done
 wants() { [[ $with == *",$1,"* ]]; }
 for w in ${with//,/ }; do
-    case $w in activitywatch|claude|battery-limit|lid-ignore|swayfx|tablet) ;;
+    case $w in activitywatch|atmos|claude|battery-limit|lid-ignore|swayfx|tablet) ;;
         *) echo "install.sh: unknown optional part '$w' (see --help)" >&2; exit 2 ;; esac
 done
 
-changed=0 fine=0 failed=0
+changed=0 fine=0 failed=0 restart_pipewire=0
 problems=() person=()
 backup="$HOME/.config/dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
 say() { printf '%s\n' "$*"; }
@@ -84,7 +86,7 @@ link() {  # SRC DEST: DEST becomes a link to SRC
 prune() {
     local dir l
     for dir in "$HOME/.config/sway" "$HOME/.config/waybar" "$HOME/.config/rofi" "$HOME/.config/swaync" \
-               "$HOME/.config/cava" "$HOME/.config/activitywatch" "$HOME/.config/systemd/user" \
+               "$HOME/.config/cava" "$HOME/.config/pipewire" "$HOME/.config/activitywatch" "$HOME/.config/systemd/user" \
                "$HOME/.local/share/icons/hicolor/scalable/status" "$HOME/.claude/hooks"; do
         [[ -d $dir ]] || continue
         while IFS= read -r -d '' l; do
@@ -119,6 +121,11 @@ make_links() {
     [[ $("$REPO/sway/scripts/vk-driver.sh") == */radeon_icd.* ]] && link "$REPO/swaync/systemd/no-nvidia.conf" "$c/systemd/user/swaync.service.d/no-nvidia.conf"
     link "$REPO/cava/config" "$c/cava/config"
     link "$REPO/starship/starship.toml" "$c/starship.toml"
+    # PipeWire filters: speaker tuning, EW300 correction (they apply only to
+    # their own device). PipeWire reads them when it starts.
+    local before=$changed
+    for f in "$REPO"/sound/pipewire/*.conf; do link "$f" "$c/pipewire/pipewire.conf.d/$(basename "$f")"; done
+    (( changed > before )) && restart_pipewire=1
     for f in "$REPO"/icons/*.svg; do link "$f" "$HOME/.local/share/icons/hicolor/scalable/status/$(basename "$f")"; done
     if wants activitywatch; then
         link "$REPO/activitywatch/systemd/aw-server.service" "$c/systemd/user/aw-server.service"
@@ -145,6 +152,7 @@ PACKAGES=(sway:sway waybar:waybar swaylock:swaylock swayidle:swayidle rofi:rofi 
     blueman:blueman-applet playerctl:playerctl pipewire-utils:pw-play sound-theme-freedesktop gtk4-layer-shell
     xdg-desktop-portal-wlr xdg-desktop-portal-gtk cava:cava wl-mirror:wl-mirror wayvnc:wayvnc android-tools:adb
     ImageMagick:magick pciutils:lspci curl:curl unzip:unzip fontconfig:fc-list
+    pipewire-module-filter-chain-lv2 lsp-plugins-lv2 calf 7zip:7z
     rust:rustc cargo:cargo gtk4-devel gtk4-layer-shell-devel pulseaudio-libs-devel)
 # copr:package:command
 COPRS=(phynecs/swayosd:swayosd:swayosd-server erikreider/SwayNotificationCenter:SwayNotificationCenter:swaync
@@ -208,6 +216,16 @@ optional_parts() {
             else
                 person+=("download ActivityWatch's Linux zip into ~/.local/opt (docs/install.md, usage tracking)")
             fi
+        fi
+    fi
+    if wants atmos; then
+        local out
+        if "$REPO/sound/atmos.sh" --check >/dev/null 2>&1; then fine=$((fine + 1))
+        elif (( dry )); then say "+ sound/atmos.sh (download the Atmos profile, write the Headphones 3D config)"
+        else
+            say "+ sound/atmos.sh"
+            if out=$("$REPO/sound/atmos.sh"); then changed=$((changed + 1)); [[ $out == *restart* ]] && restart_pipewire=1
+            else say "  FAILED: sound/atmos.sh"; failed=$((failed + 1)); fi
         fi
     fi
     if wants claude; then
@@ -280,6 +298,7 @@ say "Changed: $changed  Already fine: $fine  Failed: $failed"
 if (( ${#person[@]} )); then
     say "Needs a person:"; printf '  - %s\n' "${person[@]}"
 fi
+(( restart_pipewire )) && say "Sound: PipeWire reads the new filters when it starts: log in again, or systemctl --user restart pipewire"
 say "Next: log in to Sway (or press Mod+Shift+c if it's running), then ./install.sh --check"
 (( failed )) && exit 1
 (( ${#person[@]} )) && exit 3

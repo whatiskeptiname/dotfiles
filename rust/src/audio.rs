@@ -144,7 +144,9 @@ pub fn listing(direction: Direction, devices: &Value, default: &str, icons: &Val
     for dev in devices {
         let name = name_of(dev);
         let props = &dev["properties"];
-        if name.ends_with(".monitor") || props["device.class"] == "monitor" || name == SHARE_SINK || name == SHARE_MIX {
+        // A smart filter (sound/pipewire) sits in front of its device by itself.
+        if name.ends_with(".monitor") || props["device.class"] == "monitor" || name == SHARE_SINK || name == SHARE_MIX
+            || props["filter.smart"] == "true" {
             continue;
         }
         let all_ports = dev["ports"].as_array().unwrap_or(&empty);
@@ -334,6 +336,21 @@ mod tests {
             .map(|s| format!("{} | {} | {}", s.index, s.label, if s.shared { "True" } else { "False" })).collect();
         let want: Vec<String> = fixture("streams-python.txt").lines().map(String::from).collect();
         assert_eq!(got, want);
+    }
+
+    #[test]
+    fn leaves_out_smart_filters() {
+        // sound/pipewire's tuning filters sit in front of a device by
+        // themselves: picking one in the menu would only bypass the device.
+        let sinks = serde_json::json!([
+            {"name": "alsa_output.speakers", "description": "Speakers", "properties": {}, "ports": []},
+            {"name": "effect_input.speakers", "description": "Speaker tuning",
+             "properties": {"filter.smart": "true"}, "ports": []},
+            {"name": "effect_input.headphones-3d", "description": "Headphones 3D (Atmos)",
+             "properties": {"media.class": "Audio/Sink"}, "ports": []}]);
+        let got: Vec<String> = listing(Direction::Out, &sinks, "alsa_output.speakers", &Value::Null, &HashMap::new())
+            .entries.into_iter().map(|e| e.device).collect();
+        assert_eq!(got, ["alsa_output.speakers", "effect_input.headphones-3d"]);
     }
 
     #[test]

@@ -130,6 +130,53 @@ instead, without echo:
 - Meet and Teams suppress background noise on the mic, which can muffle
   music; their audio settings can turn that off
 
+## Sound Tuning (`sound/`)
+PipeWire filters rebuild what Dolby does on a laptop under Windows. They're
+plain config files (`sound/pipewire/`, linked into
+`~/.config/pipewire/pipewire.conf.d/`), with no extra app running.
+PipeWire reads them when it starts (log in again, or
+`systemctl --user restart pipewire`).
+- **Speaker tuning** (`60-speakers.conf`, Legion's Realtek ALC257 only):
+  - An EQ cuts what the small speakers can't play (below 110 Hz), fills the
+    body, tames boxiness and harshness, and adds air.
+  - Calf's bass enhancer adds harmonics, so bass is heard even where the
+    speakers can't play it.
+  - LSP's compressor makes quiet passages louder (+7.7 dB below −18 dB).
+  - A widener stretches the stereo image.
+  - LSP's limiter holds peaks at −1 dB, so nothing distorts.
+  - The 3.5 mm jack shares the device, so headphones plugged in there get the
+    tuning too.
+- **EW300 correction** (`61-ew300.conf`, Simgot EW300 DSP over USB-C):
+  AutoEQ's parametric EQ from Kazi's measurement. It's a small change: about
+  +4 dB near 7.5 kHz, and a little less bass and low-mids.
+- Both are WirePlumber *smart filters*:
+  - Each sits in front of its own device by itself, whenever that device
+    plays.
+  - Neither is offered as an output; the sound menu leaves them out.
+  - On another laptop or with other earphones they do nothing.
+- **Headphones 3D (Atmos)**, an output in the sound menu:
+  - Places 5.1/7.1 sound from games and films around your head using the
+    Dolby Atmos for Headphones profile (an HRIR from HeSuVi).
+  - Stereo plays as two speakers in front of you.
+  - It plays on the default output, so with the EW300 plugged in it goes
+    through their correction as well.
+  - `sound/atmos.sh` (or `./install.sh --with atmos`) sets it up:
+    - It downloads HeSuVi's official release from SourceForge (27 MB) and
+      checks its checksum.
+    - It keeps only `atmos.wav` (also checked), in `~/.local/share/hrir/`.
+    - It writes `62-headphones-3d.conf` with the profile's path.
+  - The profile comes from Dolby's software, so it isn't in this repo.
+- It isn't real Atmos: Atmos tracks can't be decoded on Linux. What this
+  gives is virtual surround from 5.1/7.1, like the other headphone
+  surround systems.
+- Tuning by ear: change a value live, and copy it into the file once it
+  sounds right, e.g.
+  `pw-cli s effect_input.speakers Props '{ params = [ "comp:mk" 1.5 ] }'`
+  (makeup gain ×1.5 instead of ×2). `pw-dump effect_input.speakers` lists
+  every control.
+- Cost: PipeWire uses 2–3% of one CPU core while sound plays through them,
+  and nothing when idle.
+
 ## Display Settings (`desk-ui displays`, `rust/src/bin/desk-ui/displays.rs`)
 
 A window for arranging screens, much like Windows' Settings > Display. Open it
