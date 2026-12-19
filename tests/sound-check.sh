@@ -53,6 +53,10 @@ read -r l _ r _ < <(level fake_ew300 -- --target effect_input.headphones-3d --ch
 between "$(awk -v l="$l" -v r="$r" 'BEGIN { print l - r }')" 10 14 ||
     no "Headphones 3D: front-left came out L $l / R $r dB, wanted the right ear 12 dB under the left"
 
+# Headphones 3D says it's headphones, so the menu and the bar show a headphone icon
+[[ $(pactl -f json list sinks 2>/dev/null | jq -r '.[] | select(.name == "effect_input.headphones-3d") | .properties["device.form_factor"]') == headphone ]] ||
+    no "Headphones 3D doesn't say it's headphones (device.form_factor), so it gets the speaker icon"
+
 # The output menu's Sound tuning: desk finds the EW300's correction in front
 # of the default output; switched off (saved, then restored as at login) the
 # EW300 plays without it: 1 kHz no longer 4 dB down

@@ -91,6 +91,9 @@ context.modules = [
             capture.props = {
                 node.name      = "effect_input.headphones-3d"
                 media.class    = Audio/Sink
+                # the sound menu and the bar show it with a headphone icon
+                device.form_factor = "headphone"
+                device.icon-name   = "audio-headphones"
                 audio.channels = 8
                 audio.position = [ FL FR FC LFE RL RR SL SR ]
             }
