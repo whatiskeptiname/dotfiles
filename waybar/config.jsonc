@@ -220,6 +220,10 @@
             // that calls its output "Speakers": shown as a headset.
             "alsa_output.usb-LE_XIAN_SIMGOT_EW300_DSP_2024-07-03-0000-0000-0000-00.analog-stereo":       "󰋎",
             "alsa_output.usb-LE_XIAN_SIMGOT_EW300_DSP_2024-07-03-0000-0000-0000-00.analog-stereo-muted": "󰋐",
+            // Headphones 3D (sound/pipewire, a PipeWire filter): a "3D" in
+            // turning arrows (md-rotate_3d), apart from plain headphones.
+            "effect_input.headphones-3d":       "󰻇",
+            "effect_input.headphones-3d-muted": "󰻇",
             "speaker":          ["󰕿", "󰖀", "󰕾"],
             "speaker-muted":    "󰝟",
             "headphone":        "󰋋",

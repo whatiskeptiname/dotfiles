@@ -448,6 +448,17 @@ mod tests {
     }
 
     #[test]
+    fn headphones_3d_has_its_own_icon() {
+        let config = crate::barconf::load(&std::path::PathBuf::from(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../waybar/config.jsonc")));
+        let icons = &config["pulseaudio"]["format-icons"];
+        let icon = output_icon(icons, "effect_input.headphones-3d", "", "headphone");
+        assert_eq!(icon, "\u{f0ec7}"); // md-rotate_3d: a "3D" in turning arrows
+        assert_ne!(icon, output_icon(icons, "alsa_output.usb-other", "", "headphone"));
+        assert_eq!(icons["effect_input.headphones-3d-muted"], "\u{f0ec7}");
+    }
+
+    #[test]
     fn reads_a_filters_target() {
         let pair = |k: &str, v: &str| (k.to_string(), v.to_string());
         assert_eq!(target_rules(r#"{ alsa.components = "USB31b2:0111" media.class = "Audio/Sink" }"#),
