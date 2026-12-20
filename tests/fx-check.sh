@@ -32,8 +32,9 @@ done
 if [ "$fx" = swayfx ]; then
     grep -qsx "shadow_offset 0 2" "$out/top.log" || { echo "FAIL: bar on top: shadows don't fall downward"; exit 1; }
     grep -qsx "shadow_offset 0 -2" "$out/bottom.log" || { echo "FAIL: bar at the bottom: shadows don't fall upward"; exit 1; }
-    # Windows open and close with a short animation: there, not slow.
+    # Window animations off: SwayFX 0.6 then leaves windows undrawn after a
+    # switch away from a fullscreen one (tests/fullscreen-switch-check.sh).
     ms=$(sed -n 's/^animation_duration_ms \([0-9]*\)$/\1/p' "$out/top.log" 2>/dev/null)
-    [[ -n $ms ]] && (( ms > 0 && ms <= 250 )) || { echo "FAIL: window open/close animation '${ms:-none}' (want 1-250 ms)"; exit 1; }
+    [[ $ms == 0 ]] || { echo "FAIL: window animations '${ms:-not set}' (want 0: off)"; exit 1; }
 fi
 echo "ok fx ($fx)"

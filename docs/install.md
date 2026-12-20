@@ -38,8 +38,10 @@ sudo dnf install SwayNotificationCenter
 
 Optional: SwayFX, a drop-in build of sway that adds rounded window corners,
 soft shadows (falling away from the bar, as if lit from it, so they flip
-when the bar does), dimmed unfocused windows, a short (160 ms) animation as
-windows open and close, and blur behind the bar and menus. The bar's menus
+when the bar does), dimmed unfocused windows, and blur behind the bar and
+menus. Its window animations stay off: with them on, SwayFX 0.6 shows only
+the wallpaper when you switch to a workspace from one with a fullscreen
+window (a fullscreen video). The bar's menus
 and the pomodoro panel squeeze out of the bar on their own (a sliver at the
 bar's edge grows to full size, GTK CSS), fully opaque all along so the blur
 behind them never shows ahead of them; rofi has no animations.

@@ -28,7 +28,12 @@ fx shadow_blur_radius 6
 if [[ ${1:-top} == bottom ]]; then fx shadow_offset 0 -2; else fx shadow_offset 0 2; fi
 fx shadow_color '#00000033'
 fx default_dim_inactive 0.12
-fx animation_duration_ms 160   # windows open and close with a short, subtle animation
+# No window animations: with any (even 1 ms), SwayFX 0.6 leaves the windows
+# of a workspace undrawn, showing only the wallpaper, when you switch to it
+# from one with a fullscreen window (a fullscreen video). 0 also turns off
+# animations left on by an older config at a reload.
+# (tests/fullscreen-switch-check.sh)
+fx animation_duration_ms 0
 fx dim_inactive_colors.unfocused '#000000FF'
 fx blur enable
 fx blur_passes 2
