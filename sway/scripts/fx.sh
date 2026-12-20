@@ -31,7 +31,9 @@ fx default_dim_inactive 0.12
 # No window animations: with any (even 1 ms), SwayFX 0.6 leaves the windows
 # of a workspace undrawn, showing only the wallpaper, when you switch to it
 # from one with a fullscreen window (a fullscreen video). 0 also turns off
-# animations left on by an older config at a reload.
+# animations left on by an older config at a reload. A workspace that
+# already went blank stays blank (a reload doesn't help) until sway makes it
+# anew: log in again, or move its windows out and back once it's gone.
 # (tests/fullscreen-switch-check.sh)
 fx animation_duration_ms 0
 fx dim_inactive_colors.unfocused '#000000FF'
