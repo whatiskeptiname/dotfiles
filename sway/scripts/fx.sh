@@ -32,8 +32,8 @@ fx default_dim_inactive 0.12
 # of a workspace undrawn, showing only the wallpaper, when you switch to it
 # from one with a fullscreen window (a fullscreen video). 0 also turns off
 # animations left on by an older config at a reload. A workspace that
-# already went blank stays blank (a reload doesn't help) until sway makes it
-# anew: log in again, or move its windows out and back once it's gone.
+# already went blank stays blank after the animations go off; reloading
+# (Mod+Shift+c) brings it back.
 # (tests/fullscreen-switch-check.sh)
 fx animation_duration_ms 0
 fx dim_inactive_colors.unfocused '#000000FF'
