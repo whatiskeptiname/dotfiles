@@ -31,7 +31,7 @@ for _ in {1..60}; do
     python3 "$w/volume-first.py" "$w/dry/waybar-runtime.jsonc" && break
 done
 cp "$w/dry/waybar-runtime.css" "$w/bar.css"
-accent=$(grep -oP '\bclick: \K#[0-9a-fA-F]{6}' "$w/dry/ui-theme.rasi" | head -1)
+accent=$(grep -oP '^#custom-pomodoro \{ color: \K#[0-9a-fA-F]{6}' "$w/dry/waybar-runtime.css" | head -1)
 # The bar shows the real volume; the menu's stand-in devices say the same.
 vol=$(pactl get-sink-volume @DEFAULT_SINK@ | grep -oE '[0-9]+%' | head -1)
 

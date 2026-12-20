@@ -223,8 +223,9 @@ echo "* { look: $LOOK; click: $CLICK; click-tint: ${CLICK}47; }" > "$ROFI_THEME_
 
 [[ -n ${BURN_IN_DRY:-} ]] && exit 0
 
-# ── 5. Windows: outline the focused one in the click colour; SwayFX effects
-swaymsg "client.focused $CLICK #161226 #ececf4 $CLICK $CLICK"
+# ── 5. Windows: outline the focused one in the clock's colour (the bar's
+# centre); SwayFX effects
+swaymsg "client.focused $ACCENT #161226 #ececf4 $ACCENT $ACCENT"
 "$REPO/sway/scripts/fx.sh" "$POSITION"   # shadows fall away from the bar
 
 # ── 6. Restart waybar ────────────────────────────────────────────────────

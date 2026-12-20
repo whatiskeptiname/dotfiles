@@ -47,9 +47,9 @@ smart_gaps off
 smart_borders off
 
 # Colors:              border    background  text      indicator  child_border
-# The focused window gets a thin outline in the bar's "click" colour
-# (burn-in.sh sets it per boot; this one is the default); the others get
-# none, and under SwayFX are dimmed instead (sway/scripts/fx.sh).
+# The focused window gets a thin outline in the colour of the bar's centre
+# cell, the clock (burn-in.sh sets it per boot; this one is the default);
+# the others get none, and under SwayFX are dimmed instead (sway/scripts/fx.sh).
 client.focused          #c49cff   #161226 #ececf4 #c49cff   #c49cff
 client.focused_inactive #00000000 #161226 #787c99 #00000000 #00000000
 client.unfocused        #00000000 #161226 #787c99 #00000000 #00000000
