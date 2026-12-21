@@ -190,13 +190,25 @@ sed \
 # The pills keep 8px from the screen edge and 4px toward the windows (room
 # for their shadow), so their margin flips with the bar's edge.
 if [[ $POSITION == top ]]; then PILL_MARGIN="8px 0 4px 0"; else PILL_MARGIN="4px 0 8px 0"; fi
+# The laptop's own screen: workspaces on any other are drawn as little
+# monitors on every bar (style.css, @BUILTIN@). Without one (a desktop),
+# the bar's position, a class every bar has: each bar then counts as the
+# laptop's, and other monitors' workspaces are the little ones. Dry runs
+# take eDP-1, or BURN_IN_BUILTIN.
+if [[ -n ${BURN_IN_DRY:-} ]]; then
+    BUILTIN=${BURN_IN_BUILTIN-eDP-1}
+else
+    BUILTIN=$(swaymsg -t get_outputs 2>/dev/null |
+        jq -r '[.[] | select(.active and (.name | test("^(eDP|LVDS|DSI)-")))][0].name // empty')
+fi
+BUILTIN=${BUILTIN:-$POSITION}
 {
   # Panels (desk::panel::theme_colors), the launcher and notifications read
   # these two lines too; keep their format.
   echo "@define-color look $LOOK;"
   echo "@define-color click $CLICK;"
   cat "$COLORS_FILE"
-  grep -v '@import' "$WAYBAR_CSS_TEMPLATE"
+  grep -v '@import' "$WAYBAR_CSS_TEMPLATE" | sed "s/@BUILTIN@/$BUILTIN/g"
   echo "#pill-ws, #pill-system, #pill-clock, #pill-media, #pill-controls, #pill-tray { margin: $PILL_MARGIN; }"
   # desk-ui's panels (desk::panel::theme_colors) read the clock colour here.
   echo "#custom-pomodoro { color: $ACCENT; }"

@@ -309,17 +309,21 @@
     background-color: rgba(255, 255, 255, 0.28);
 }
 
-/* Workspaces on another monitor than this bar's (only with 2+ connected:
-   the bar lists every monitor's workspaces) are little monitors: a hairline
-   screen around the number shaped like the other chips (on its label: the
-   same width and corners, 3px shorter) on a small stand under it (the
-   button's background: a neck and a base). The one showing on that
-   monitor is outlined in the accent, and filled like the active chip
-   while the focus is on that monitor. Hover, press and focus fill the screen, not
-   the box around the stand. Here, after the hover, press and focused
-   rules: GTK doesn't count :not() towards a rule's weight, so these win
-   only by coming later. */
-#workspaces button:not(.current_output) {
+/* Workspaces on an external monitor (only with 2+ connected: the bar lists
+   every monitor's workspaces) are little monitors, on every bar: on the
+   laptop screen's bar (window#waybar.<its output>; burn-in.sh fills in
+   @BUILTIN@) the other monitors' workspaces, on another monitor's bar its
+   own. So a monitor always means an external screen, whichever bar you
+   look at. Without a built-in screen, every bar counts as the laptop's, and
+   workspaces on another monitor than the bar's are the little monitors.
+   A hairline screen around the number shaped like the other chips (on its
+   label: the same width and corners, 3px shorter) on a small stand under
+   it (the button's background: a neck and a base). The one showing on
+   that monitor is outlined in the accent, and filled like the active chip
+   while the focus is on that monitor. Hover, press and focus fill the
+   screen, not the box around the stand. */
+window#waybar.@BUILTIN@ #workspaces button:not(.current_output),
+window#waybar:not(.@BUILTIN@) #workspaces button.current_output {
     color: alpha(@text, 0.45);
     box-shadow: none;
     padding: 0 0 3px 0;
@@ -330,35 +334,44 @@
     background-repeat: no-repeat;
 }
 
-#workspaces button:not(.current_output) label {
+window#waybar.@BUILTIN@ #workspaces button:not(.current_output) label,
+window#waybar:not(.@BUILTIN@) #workspaces button.current_output label {
     padding: 0 7px;
     min-width: 16px;
     border-radius: 9px;
     box-shadow: inset 0 0 0 1px alpha(@text, 0.22);
 }
 
-#workspaces button.visible:not(.current_output) {
+window#waybar.@BUILTIN@ #workspaces button.visible:not(.current_output),
+window#waybar:not(.@BUILTIN@) #workspaces button.visible.current_output {
     color: alpha(@text, 0.75);
     background-color: transparent;
     background-image: linear-gradient(alpha(@look, 0.6), alpha(@look, 0.6)),
                       linear-gradient(alpha(@look, 0.6), alpha(@look, 0.6));
 }
 
-#workspaces button.visible:not(.current_output) label {
+window#waybar.@BUILTIN@ #workspaces button.visible:not(.current_output) label,
+window#waybar:not(.@BUILTIN@) #workspaces button.visible.current_output label {
     box-shadow: inset 0 0 0 1px alpha(@look, 0.6);
 }
 
-#workspaces button:hover:not(.current_output),
-#workspaces button:active:not(.current_output) {
+window#waybar.@BUILTIN@ #workspaces button:hover:not(.current_output),
+window#waybar:not(.@BUILTIN@) #workspaces button:hover.current_output,
+window#waybar.@BUILTIN@ #workspaces button:active:not(.current_output),
+window#waybar:not(.@BUILTIN@) #workspaces button:active.current_output {
     background-color: transparent;
 }
 
-#workspaces button:hover:not(.current_output) label { background-color: @hover-bg; }
-#workspaces button:active:not(.current_output) label { background-color: rgba(255, 255, 255, 0.28); }
+window#waybar.@BUILTIN@ #workspaces button:hover:not(.current_output) label,
+window#waybar:not(.@BUILTIN@) #workspaces button:hover.current_output label { background-color: @hover-bg; }
+window#waybar.@BUILTIN@ #workspaces button:active:not(.current_output) label,
+window#waybar:not(.@BUILTIN@) #workspaces button:active.current_output label { background-color: rgba(255, 255, 255, 0.28); }
 /* Filled like the active chip only while the focus (the pointer) is on
    that monitor, as this monitor's chip is. */
-#workspaces button.focused:not(.current_output) { color: #ffffff; }
-#workspaces button.focused:not(.current_output) label { background-color: alpha(@look, 0.25); }
+window#waybar.@BUILTIN@ #workspaces button.focused:not(.current_output),
+window#waybar:not(.@BUILTIN@) #workspaces button.focused.current_output { color: #ffffff; }
+window#waybar.@BUILTIN@ #workspaces button.focused:not(.current_output) label,
+window#waybar:not(.@BUILTIN@) #workspaces button.focused.current_output label { background-color: alpha(@look, 0.25); }
 
 /* Tooltips */
 tooltip {

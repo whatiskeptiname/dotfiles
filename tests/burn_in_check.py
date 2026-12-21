@@ -267,17 +267,27 @@ def check_cells_are_distinct(run):
 
 
 def check_other_monitor_workspaces_marked(run):
-    # With 2+ monitors, workspaces on another monitor than this bar's are
-    # little monitors (waybar: all-outputs, .current_output): a hairline
-    # screen around the number (on its label) on a stand drawn under it
-    # (two gradients in the button's background: neck and base), instead
-    # of a plain box. The one showing on that monitor is in the accent.
+    # With 2+ monitors, workspaces on an external monitor are little
+    # monitors on every bar (waybar: all-outputs, .current_output, and each
+    # bar's window carries its output's name): on the laptop screen's bar
+    # the other monitors' workspaces, on another monitor's bar its own. A
+    # hairline screen around the number (on its label) on a stand drawn
+    # under it (two gradients in the button's background: neck and base),
+    # instead of a plain box. The one showing on that monitor is in the
+    # accent. Dry runs take eDP-1 as the laptop's screen.
     assert run.config["sway/workspaces"].get("all-outputs") is True, "bar doesn't list every monitor's workspaces"
     def rule(sel):
         m = re.search(re.escape(sel) + r" \{([^}]*)\}", run.css)
         assert m, f"no rule for {sel}"
         return m.group(1)
-    button = rule("#workspaces button:not(.current_output)")
+    def external(state="", sub=""):
+        on_laptop = f"window#waybar.eDP-1 #workspaces button{state}:not(.current_output){sub}"
+        on_other = f"window#waybar:not(.eDP-1) #workspaces button{state}.current_output{sub}"
+        m = re.search(re.escape(on_laptop) + r",\s*" + re.escape(on_other) + r" \{([^}]*)\}", run.css)
+        assert m, f"button{state}{sub}: no rule marking external workspaces on both bars"
+        return m.group(1)
+    assert "@BUILTIN@" not in run.css, "burn-in.sh left @BUILTIN@ in the CSS"
+    button = external()
     assert "box-shadow: none" in button, "still a plain box around the whole chip"
     assert button.count("linear-gradient") == 2 and "center bottom" in button \
         and "no-repeat" in button, "no stand under the screen"
@@ -287,26 +297,28 @@ def check_other_monitor_workspaces_marked(run):
     assert sizes and int(sizes.group(2)) <= 3 and int(sizes.group(3)) <= 6, "the stand is too big"
     pad = re.search(r"padding: (\d+)(?:px)? 0 (\d+)px 0", button)
     assert pad and int(pad.group(1)) == 0 and int(pad.group(2)) <= 3, "the screen is shorter than the other chips"
-    screen = rule("#workspaces button:not(.current_output) label")
+    screen = external(sub=" label")
     # Shaped like the other chips: the same corner radius.
     chip = rule("#workspaces button")
     radius = re.search(r"border-radius: (\d+)px", chip).group(1)
     assert f"border-radius: {radius}px" in screen, f"the screen's corners aren't the chips' {radius}px"
     assert "inset 0 0 0 1px" in screen, "no screen outline around the number"
     assert "min-width" in screen, "the screen isn't as wide as the other chips"
-    showing = rule("#workspaces button.visible:not(.current_output) label")
+    showing = external(".visible", " label")
     assert "@look" in showing, "the workspace showing on another monitor isn't outlined in the accent"
     # Filled like this monitor's active chip only while that monitor has
     # the focus (the pointer is there), as this monitor's chip is.
     assert "background-color" not in showing, "filled even while the focus is on this monitor"
     fill = re.search(r"background(?:-color)?: (alpha\(@look, [\d.]+\))", rule("#workspaces button.focused"))
-    focused = rule("#workspaces button.focused:not(.current_output) label")
+    focused = external(".focused", " label")
     assert fill and f"background-color: {fill.group(1)}" in focused, \
         "the focused workspace on another monitor isn't filled like the active chip"
     # Hover, press and focus fill the screen, not the box around the stand.
     for state in (":hover", ".focused"):
-        assert "background-color" in rule(f"#workspaces button{state}:not(.current_output) label"), \
-            f"{state} doesn't fill the screen"
+        assert "background-color" in external(state, " label"), f"{state} doesn't fill the screen"
+    # Nothing left relative to the bar alone.
+    assert not re.search(r"(^|,)\s*#workspaces button[^,{]*:not\(\.current_output\)", run.css, re.M), \
+        "a rule still marks workspaces by the bar they're shown on"
 
 
 def check_click_is_noticeable(run):
