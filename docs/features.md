@@ -321,7 +321,9 @@ by the GPU, so moving pictures stay smooth where VNC's JPEG pictures stutter.
 Changing it while the screen is on restarts only the stream. `tablet.sh`
 runs Sunshine with your own config (`~/.config/sunshine`: its login and
 paired devices) plus sway's capture of just the tablet's screen, encoded
-on the AMD or Intel GPU (VA-API) so the NVIDIA card can stay asleep; its
+on the AMD or Intel GPU (VA-API) so the NVIDIA card can stay asleep, and
+without sound: the tablet is a screen, so the sound stays on the laptop
+(streaming it, Sunshine would make its own output the laptop's default); its
 log is `$XDG_RUNTIME_DIR/tablet-sunshine.log`. Sunshine's own service (the
 app menu's "Sunshine") streams the laptop's screen instead, on the NVIDIA
 card; if it's running, turning the tablet on stops it, as only one can

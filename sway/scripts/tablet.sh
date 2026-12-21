@@ -154,8 +154,10 @@ start_stream() {  # output name
         # Sunshine, with your config (~/.config/sunshine: login, paired
         # devices) and these on top: sway's capture of the tablet's screen
         # only, encoded by the GPU that isn't NVIDIA's (VA-API; NVIDIA's
-        # would wake that card). Its log: $RUN/tablet-sunshine.log.
-        local gpu args=(capture=wlr "output_name=$1" "port=$SUNSHINE_PORT")
+        # would wake that card). No sound (stream_audio): otherwise Sunshine
+        # makes its own output the laptop's default, and saves it as the one
+        # you prefer. Its log: $RUN/tablet-sunshine.log.
+        local gpu args=(capture=wlr "output_name=$1" "port=$SUNSHINE_PORT" stream_audio=disabled)
         gpu=$(gpu_node)
         [[ -n $gpu ]] && args+=(encoder=vaapi "adapter_name=$gpu")
         # Sunshine's own service (the app menu's Sunshine) streams the

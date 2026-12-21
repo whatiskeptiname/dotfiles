@@ -4,7 +4,8 @@
 # (wayvnc's author: 120 to get a steady 60), "off" ends both, and
 # TABLET_PERF=1 logs wayvnc's performance counters. With STREAM=moonlight
 # in the tablet settings, "on" streams with Sunshine instead (sway's
-# capture, the AMD/Intel GPU's encoder, only the tablet's screen), and
+# capture, the AMD/Intel GPU's encoder, only the tablet's screen, no sound:
+# the laptop's sound stays where it is), and
 # "restart" switches to whichever is chosen now. If Sunshine's own service
 # holds the port (started from the app menu: it streams the laptop's screen),
 # "on" stops it first. A throwaway home with
@@ -80,7 +81,7 @@ on=$(cat "$out/on" 2>/dev/null)
 if command -v sunshine > /dev/null; then
     sun=$(cat "$out/sun" 2>/dev/null) screen=$(cat "$out/sun-output" 2>/dev/null)
     [[ $sun == "on | "*sunshine* ]] || no "STREAM=moonlight: 'on' didn't start Sunshine: ${sun:-nothing}"
-    for want in capture=wlr encoder=vaapi "output_name=$screen" "port=$((port + 100))"; do
+    for want in capture=wlr encoder=vaapi "output_name=$screen" "port=$((port + 100))" stream_audio=disabled; do
         [[ " $sun " == *" $want "* ]] || no "Sunshine isn't started with $want: $sun"
     done
     [[ $sun == *adapter_name=/dev/dri/renderD* ]] || no "Sunshine has no GPU to encode on: $sun"
