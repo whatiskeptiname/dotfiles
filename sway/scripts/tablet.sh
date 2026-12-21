@@ -14,7 +14,8 @@
 # cable. Its state is in $XDG_RUNTIME_DIR/tablet-usb for the display settings.
 # Off: the stream stops and the virtual screen goes; its windows move back.
 # restart: restart only the stream (after a password change), keeping the
-# screen and its windows.
+# screen and its windows. TABLET_PERF=1 tablet.sh restart: the same, logging
+# wayvnc's performance counters to $XDG_RUNTIME_DIR/tablet-wayvnc.log.
 #
 # Arrange it like any screen with Mod+Shift+p, which remembers where it goes.
 
@@ -145,8 +146,13 @@ cleanup() {
 
 start_stream() {  # output name
     # -r draws the pointer into the picture: sway keeps it on a layer of its
-    # own, which the capture leaves out.
-    setsid -f wayvnc -C "$CONF/config" -o "$1" -f 60 -r >/dev/null 2>&1
+    # own, which the capture leaves out. -f 120: capture up to 120 times a
+    # second, which wayvnc's author recommends for a steady 60 (it costs
+    # nothing while the screen is still). TABLET_PERF=1 (with on or restart)
+    # adds wayvnc's performance counters, in $RUN/tablet-wayvnc.log.
+    local perf=() log=/dev/null
+    [[ -n ${TABLET_PERF:-} ]] && perf=(-p) log=$RUN/tablet-wayvnc.log
+    setsid -f wayvnc -C "$CONF/config" -o "$1" -f 120 -r "${perf[@]}" >"$log" 2>&1
     local pid=""
     for _ in $(seq 20); do   # wait for it to listen
         pid=$(ss -Hltnp "sport = :$PORT" 2>/dev/null | grep -o 'wayvnc",pid=[0-9]*' | grep -o '[0-9]*$' | head -1)

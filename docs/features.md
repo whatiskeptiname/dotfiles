@@ -280,6 +280,13 @@ a reload doesn't put an old size back. A password
 change restarts only the stream, so the screen and its windows stay; the
 tablet just connects again.
 
+The stream captures up to 120 times a second (`wayvnc -f 120`, what its
+author recommends for a steady 60 fps; a still screen costs nothing). AVNC
+only speaks Tight (JPEG pictures of what changed), so wayvnc's `--gpu`
+H.264 doesn't help with it. To see where a laggy stream loses time,
+`TABLET_PERF=1 ~/.config/sway/scripts/tablet.sh restart` restarts it with
+wayvnc's performance counters in `$XDG_RUNTIME_DIR/tablet-wayvnc.log`.
+
 The connection is encrypted (TLS, or RSA-AES), and wayvnc offers no way in
 without the password. The first use makes a random password and the keys in
 `~/.config/wayvnc/` (not in the repo); the quality goes to

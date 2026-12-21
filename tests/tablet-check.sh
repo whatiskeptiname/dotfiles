@@ -1,0 +1,51 @@
+#!/bin/bash
+# Checks sway/scripts/tablet.sh with the real wayvnc in the hidden test
+# session: "on" makes the virtual screen and streams it with a 120 fps cap
+# (wayvnc's author: 120 to get a steady 60), "off" ends both, and
+# TABLET_PERF=1 logs wayvnc's performance counters. A throwaway home with
+# a wayvnc config listening on 127.0.0.1 only, on a test port; a stand-in
+# adb, so the real adb server is left alone.
+# Usage: tests/tablet-check.sh   → "ok tablet" or FAIL
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(dirname "$here")
+command -v wayvnc > /dev/null || { echo "ok tablet (skipped: no wayvnc)"; exit 0; }
+out=$(mktemp -d "${TMPDIR:-/tmp}/tablet-check.XXXXXX")
+trap 'rm -rf "${out:?}"' EXIT
+port=$(( 20000 + RANDOM % 20000 ))
+mkdir -p "$out/home/.config/wayvnc" "$out/bin"
+printf 'address=127.0.0.1\nport=%s\nenable_auth=false\n' "$port" > "$out/home/.config/wayvnc/config"
+cat > "$out/bin/adb" <<'EOF'
+#!/bin/bash
+[ "$1" = track-devices ] && exec sleep 600
+exit 0
+EOF
+chmod +x "$out/bin/adb"
+
+cat > "$out/run.sh" <<'EOF'
+export HOME="$OUT/home" PATH="$OUT/bin:$PATH" TABLET_PORT="$PORT"
+t="$REPO/sway/scripts/tablet.sh"
+args() { local p; p=$(cat "$XDG_RUNTIME_DIR/tablet-wayvnc.pid" 2>/dev/null) && tr '\0' ' ' < "/proc/$p/cmdline"; }
+"$t" on; echo "on: $("$t" status) | $(args)" > "$OUT/on"
+swaymsg -t get_outputs | jq -r '[.[].name] | join(",")' > "$OUT/outputs-on"
+"$t" off; echo "$("$t" status)" > "$OUT/off"
+swaymsg -t get_outputs | jq -r '[.[].name] | join(",")' > "$OUT/outputs-off"
+TABLET_PERF=1 "$t" on; echo "$(args)" > "$OUT/perf"
+sleep 2; cp "$XDG_RUNTIME_DIR/tablet-wayvnc.log" "$OUT/perf.log" 2>/dev/null
+"$t" off
+EOF
+SHOT_WAIT=1 SHOT_SETUP="OUT='$out' REPO='$repo' PORT=$port; . '$out/run.sh'" \
+    "$here/nested-shot.sh" "$out/shot.png" true > /dev/null 2>&1
+
+fail=0; no() { echo "FAIL: $*"; fail=1; }
+on=$(cat "$out/on" 2>/dev/null)
+[[ $on == "on: on |"* ]] || no "'tablet.sh on' didn't start the stream: ${on:-nothing}"
+[[ $on == *" -f 120 "* ]] || no "the stream isn't capped at 120 fps: $on"
+[[ $on == *" -p "* ]] && no "performance counters on without TABLET_PERF"
+[[ $(cat "$out/outputs-on" 2>/dev/null) == *HEADLESS-2* ]] || no "no virtual screen while on: $(cat "$out/outputs-on" 2>/dev/null)"
+[[ $(cat "$out/off" 2>/dev/null) == off ]] || no "'tablet.sh off' left the stream running"
+[[ $(cat "$out/outputs-off" 2>/dev/null) == *HEADLESS-2* ]] && no "'tablet.sh off' left the virtual screen"
+[[ $(cat "$out/perf" 2>/dev/null) == *" -p "* ]] || no "TABLET_PERF=1 didn't turn on wayvnc's counters: $(cat "$out/perf" 2>/dev/null)"
+[ -e "$out/perf.log" ] || no "TABLET_PERF=1 wrote no log in \$XDG_RUNTIME_DIR/tablet-wayvnc.log"
+(( fail )) || echo "ok tablet"
+exit $fail
