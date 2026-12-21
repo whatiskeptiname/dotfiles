@@ -256,7 +256,7 @@ anything moved onto the copied screen sits behind the copy.
 
 An Android tablet as an extra screen over Wi-Fi or a USB cable. Turn it on
 and off in the display settings (`Mod+Shift+p`, "Tablet screen"), which also
-show the addresses to connect to and set the password and quality.
+show the addresses to connect to and set the password, quality and orientation.
 sway makes a virtual screen (labelled "Tablet") to the right of the others,
 and `wayvnc` streams just that screen, pointer included. Move windows and
 workspaces onto it like any monitor (workspaces 6–10 go there, as on an HDMI
@@ -271,7 +271,12 @@ connection. Set AVNC's gesture style to Touchscreen, so a tap or the pen
 clicks where it lands (no pen pressure).
 
 Quality keeps the same 1600×1068 layout (half a Xiaomi Pad 8's 3200×2136)
-at 1x, 1.5x or 2x the pixels: sharper, but more Wi-Fi and CPU. A password
+at 1x, 1.5x or 2x the pixels: sharper, but more Wi-Fi and CPU. Orientation
+Portrait makes it a tall screen for the tablet held upright: width and
+height swapped (1068×1600 and up), so the picture itself is upright and
+fills the tablet. Both apply at once if it's on. Its size and scale stay
+with these settings: the saved layout keeps only where the tablet goes, so
+a reload doesn't put an old size back. A password
 change restarts only the stream, so the screen and its windows stay; the
 tablet just connects again.
 

@@ -30,6 +30,9 @@ pub const QUALITIES: [(&str, f64, &str); 3] = [
     ("3200x2136", 2.0, "Sharp · 3200 × 2136"),
 ];
 
+/// The tablet's virtual screen's label.
+pub const TABLET: &str = "Tablet";
+
 /// Width, height (px) and refresh rate (mHz; 0: automatic).
 pub type Mode = (i64, i64, i64);
 
@@ -141,7 +144,7 @@ pub fn entries_from(outputs: &Value, state: &Value, tablet: Option<&str>) -> Vec
         let label = if internal {
             "Built-in display".to_string()
         } else if Some(name.as_str()) == tablet {
-            "Tablet".to_string()
+            TABLET.to_string()
         } else {
             let parts: Vec<&str> = ["make", "model"].iter().filter_map(|k| o[*k].as_str())
                 .filter(|p| !p.is_empty() && *p != "Unknown").collect();
@@ -275,6 +278,9 @@ pub fn saved(screens: &[Screen], duplicate: Option<bool>, mut state: Value) -> (
     for e in screens {
         state["outputs"][&e.id] = json!({"mode": [e.mode.0, e.mode.1, e.mode.2], "scale": e.scale,
             "transform": e.transform, "x": e.x, "y": e.y, "vrr": e.vrr, "hdr": e.hdr});
+        if e.label == TABLET {
+            state["outputs"][&e.id]["tablet"] = json!(true);
+        }
     }
     let connected: BTreeSet<&str> = screens.iter().map(|e| e.id.as_str()).collect();
     let mut disabled: BTreeSet<String> = state["disabled"].as_array().into_iter().flatten()
@@ -299,7 +305,13 @@ pub fn saved(screens: &[Screen], duplicate: Option<bool>, mut state: Value) -> (
             transform: s["transform"].as_str().unwrap_or("normal").into(),
             x: s["x"].as_i64().unwrap_or(0), y: s["y"].as_i64().unwrap_or(0), number: 0,
         };
-        lines.push(command(&e).replacen(" enable", "", 1));
+        // The tablet: only where it goes. Its size and scale are the tablet
+        // settings' (tablet.sh), which a size here would undo at a reload.
+        if s["tablet"].as_bool() == Some(true) {
+            lines.push(format!("output \"{key}\" pos {} {} transform {}", e.x, e.y, e.transform));
+        } else {
+            lines.push(command(&e).replacen(" enable", "", 1));
+        }
     }
     (state, lines.join("\n") + "\n")
 }
@@ -823,15 +835,40 @@ pub fn password_problem(password: &str) -> Option<&'static str> {
 
 /// Which of QUALITIES the tablet's settings file picks.
 pub fn quality_in(text: &str) -> usize {
-    let mode = text.lines().filter_map(|l| l.split_once('=')).find(|(k, _)| k.trim() == "MODE")
-        .map_or(QUALITIES[0].0.to_string(), |(_, v)| v.trim().to_string());
-    QUALITIES.iter().position(|q| q.0 == mode).unwrap_or(0)
+    let mode = mode_in(text);
+    QUALITIES.iter().position(|q| q.0 == mode || tablet_size(q.0, true) == mode).unwrap_or(0)
 }
 
-/// The tablet's settings file for a quality.
-pub fn quality_file(index: usize) -> String {
-    let (mode, scale, _) = QUALITIES[index];
-    format!("# Written by desk-ui displays: the tablet screen's quality\nMODE={mode}\nSCALE={}\n", fmt_g(scale))
+/// Whether the tablet's settings file stands it upright (taller than wide).
+pub fn portrait_in(text: &str) -> bool {
+    let mode = mode_in(text);
+    let (w, h) = mode.split_once('x').unwrap_or_default();
+    w.parse::<i64>().unwrap_or(0) < h.parse::<i64>().unwrap_or(0)
+}
+
+fn mode_in(text: &str) -> String {
+    text.lines().filter_map(|l| l.split_once('=')).find(|(k, _)| k.trim() == "MODE")
+        .map_or(QUALITIES[0].0.to_string(), |(_, v)| v.trim().to_string())
+}
+
+/// "WxH", or "HxW" upright.
+fn tablet_size(mode: &str, portrait: bool) -> String {
+    match mode.split_once('x') {
+        Some((w, h)) if portrait => format!("{h}x{w}"),
+        _ => mode.to_string(),
+    }
+}
+
+/// The tablet screen's size for a quality: upright, width and height
+/// swapped, so the stream itself is tall and fills a tablet held that way.
+pub fn tablet_mode(index: usize, portrait: bool) -> String {
+    tablet_size(QUALITIES[index].0, portrait)
+}
+
+/// The tablet's settings file for a quality and orientation.
+pub fn quality_file(index: usize, portrait: bool) -> String {
+    format!("# Written by desk-ui displays: the tablet screen's quality\nMODE={}\nSCALE={}\n",
+            tablet_mode(index, portrait), fmt_g(QUALITIES[index].1))
 }
 
 /// This laptop's address on the network (no packet is sent).
@@ -904,11 +941,30 @@ mod tests {
             if !state["outputs"].is_object() { state["outputs"] = json!({}); }
             if !state["disabled"].is_array() { state["disabled"] = json!([]); }
             let (got, outputs) = saved(&screens_of(sc), None, state.clone());
+            // Since then the tablet's entry is marked, and its line keeps only
+            // where it goes (the_saved_layout_keeps_only_where_the_tablet_goes).
+            let tablets: Vec<String> = screens_of(sc).iter().filter(|e| e.label == TABLET).map(|e| e.id.clone()).collect();
+            let now = |want: &Value| {
+                let mut want = want.clone();
+                for id in &tablets { want["outputs"][id]["tablet"] = json!(true); }
+                want
+            };
+            let lines: Vec<String> = after_header(sc["saved_outputs"].as_str().unwrap()).into_iter().map(|l| {
+                match tablets.iter().find(|id| l.starts_with(&format!("output \"{id}\" "))) {
+                    Some(id) => {
+                        let w: Vec<&str> = l.split(' ').collect();
+                        let at = |k: &str| w[w.iter().position(|x| *x == k).unwrap() + 1];
+                        let pos = w.iter().position(|x| *x == "pos").unwrap();
+                        format!("output \"{id}\" pos {} {} transform {}", w[pos + 1], w[pos + 2], at("transform"))
+                    }
+                    None => l.to_string(),
+                }
+            }).collect();
             // (numbers compared as numbers: Python kept 1 where this keeps 1.0)
-            assert_eq!(normal(&got), normal(&sc["saved_state"]), "{name}: state");
-            assert_eq!(after_header(&outputs), after_header(sc["saved_outputs"].as_str().unwrap()), "{name}: outputs");
+            assert_eq!(normal(&got), normal(&now(&sc["saved_state"])), "{name}: state");
+            assert_eq!(after_header(&outputs), lines, "{name}: outputs");
             let (got, _) = saved(&screens_of(sc), Some(false), state);
-            assert_eq!(normal(&got), normal(&sc["saved_state_dup_false"]), "{name}: state, duplicate off");
+            assert_eq!(normal(&got), normal(&now(&sc["saved_state_dup_false"])), "{name}: state, duplicate off");
         }
     }
 
@@ -1095,6 +1151,43 @@ mod tests {
         assert_eq!(password_problem("goodpass"), None);
         assert_eq!(quality_in("# c\nMODE=2400x1602\nSCALE=1.5\n"), 1);
         assert_eq!(quality_in(""), 0);
-        assert_eq!(quality_file(2), "# Written by desk-ui displays: the tablet screen's quality\nMODE=3200x2136\nSCALE=2\n");
+        assert_eq!(quality_file(2, false), "# Written by desk-ui displays: the tablet screen's quality\nMODE=3200x2136\nSCALE=2\n");
+    }
+
+    #[test]
+    fn the_tablet_can_stand_upright() {
+        // Portrait: the same sizes with width and height swapped, so the
+        // stream itself is tall and fills a tablet held upright.
+        assert_eq!(tablet_mode(0, false), "1600x1068");
+        assert_eq!(tablet_mode(0, true), "1068x1600");
+        assert_eq!(tablet_mode(2, true), "2136x3200");
+        assert_eq!(quality_file(1, true), "# Written by desk-ui displays: the tablet screen's quality\nMODE=1602x2400\nSCALE=1.5\n");
+        assert_eq!(quality_in("MODE=1602x2400\nSCALE=1.5\n"), 1, "a portrait size is still that quality");
+        assert!(portrait_in("MODE=2136x3200\n"));
+        assert!(!portrait_in("MODE=3200x2136\n"));
+        assert!(!portrait_in(""), "landscape until chosen");
+    }
+
+    #[test]
+    fn the_saved_layout_keeps_only_where_the_tablet_goes() {
+        // Its size and scale come from the tablet settings (tablet.sh): a
+        // size in ~/.config/sway/outputs would put the old one back at every
+        // reload. Its place and turn are kept.
+        let outputs = json!([
+            {"name": "eDP-1", "make": "BOE", "model": "Panel", "serial": "1", "active": true,
+             "modes": [{"width": 2560, "height": 1600, "refresh": 165000}],
+             "current_mode": {"width": 2560, "height": 1600, "refresh": 165000},
+             "rect": {"x": 0, "y": 0, "width": 1706, "height": 1066}, "scale": 1.5, "transform": "normal"},
+            {"name": "HEADLESS-1", "make": "Unknown", "model": "Unknown", "serial": "Unknown", "active": true,
+             "modes": [], "current_mode": {"width": 1068, "height": 1600, "refresh": 60000},
+             "rect": {"x": 1706, "y": 0, "width": 1068, "height": 1600}, "scale": 1.0, "transform": "normal"}
+        ]);
+        let screens = entries_from(&outputs, &json!({}), Some("HEADLESS-1"));
+        let (state, lines) = saved(&screens, None, json!({"outputs": {}, "disabled": []}));
+        assert_eq!(state["outputs"]["Unknown Unknown Unknown"]["tablet"], json!(true));
+        assert!(state["outputs"]["BOE Panel 1"].get("tablet").is_none(), "only the tablet is marked");
+        let line = lines.lines().find(|l| l.contains("Unknown Unknown Unknown")).unwrap();
+        assert_eq!(line, "output \"Unknown Unknown Unknown\" pos 1706 0 transform normal");
+        assert!(lines.contains("output \"BOE Panel 1\" mode 2560x1600@165.000Hz"), "other screens keep their size");
     }
 }

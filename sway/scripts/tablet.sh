@@ -28,7 +28,8 @@ USBF=$RUN/tablet-usb   # "serial state" per Android device seen over USB
 STATE=$HOME/.local/state/displays.json
 
 # Quality, from the display settings: the same 1600×1068 layout at 1x, 1.5x
-# or 2x the pixels (the Xiaomi Pad 8's panel is 3200×2136).
+# or 2x the pixels (the Xiaomi Pad 8's panel is 3200×2136); upright
+# (Orientation: Portrait) with width and height swapped, 1068×1600 and so on.
 MODE=1600x1068 SCALE=1
 [[ -f $CONF/tablet ]] && . "$CONF/tablet"
 MODE=${TABLET_MODE:-$MODE} SCALE=${TABLET_SCALE:-$SCALE}

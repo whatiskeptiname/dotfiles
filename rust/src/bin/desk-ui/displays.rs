@@ -633,12 +633,27 @@ impl Displays {
         let message = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["hint"]).visible(false).build();
         t.append(&message);
 
+        let saved = std::fs::read_to_string(d::wayvnc_dir().join("tablet")).unwrap_or_default();
         let labels: Vec<String> = d::QUALITIES.iter().map(|q| q.2.to_string()).collect();
         let quality = gtk::DropDown::from_strings(&labels.iter().map(String::as_str).collect::<Vec<_>>());
-        quality.set_selected(d::quality_in(&std::fs::read_to_string(d::wayvnc_dir().join("tablet")).unwrap_or_default()) as u32);
-        quality.connect_selected_notify(|q| set_tablet_quality(q.selected() as usize));
+        quality.set_selected(d::quality_in(&saved) as u32);
+        let orientation = gtk::DropDown::from_strings(&["Landscape", "Portrait (upright)"]);
+        orientation.set_selected(u32::from(d::portrait_in(&saved)));
+        // (each reads the other; weak, so the two don't keep each other alive)
+        let other = orientation.downgrade();
+        quality.connect_selected_notify(move |q| {
+            let portrait = other.upgrade().is_some_and(|o| o.selected() == 1);
+            set_tablet_quality(q.selected() as usize, portrait);
+        });
+        let other = quality.downgrade();
+        orientation.connect_selected_notify(move |o| {
+            let index = other.upgrade().map_or(0, |q| q.selected() as usize);
+            set_tablet_quality(index, o.selected() == 1);
+        });
         self.add_row("Quality", quality.upcast_ref(),
                      Some("The same layout with more pixels: sharper, but more Wi-Fi and CPU"), Some(t));
+        self.add_row("Orientation", orientation.upcast_ref(),
+                     Some("Portrait: a tall screen, for the tablet held upright"), Some(t));
         *self.tablet.borrow_mut() = Some(Tablet { switch, link, address, usb_hint, password, message, _monitor: monitor });
         self.update_tablet();
     }
@@ -904,14 +919,14 @@ fn set_tablet_password(password: &str) {
     }
 }
 
-fn set_tablet_quality(index: usize) {
+fn set_tablet_quality(index: usize, portrait: bool) {
     use std::os::unix::fs::DirBuilderExt;
     let dir = d::wayvnc_dir();
     let _ = std::fs::DirBuilder::new().mode(0o700).recursive(true).create(&dir);
-    let _ = std::fs::write(dir.join("tablet"), d::quality_file(index));
+    let _ = std::fs::write(dir.join("tablet"), d::quality_file(index, portrait));
     if let Some(name) = d::tablet_output() {
         // on now: change it in place (the stream follows the new size)
-        let (mode, scale, _) = d::QUALITIES[index];
+        let (mode, scale) = (d::tablet_mode(index, portrait), d::QUALITIES[index].1);
         sway::run(&[format!("output \"{name}\" mode --custom {mode}@60Hz scale {}", d::fmt_g(scale))]);
     }
 }
