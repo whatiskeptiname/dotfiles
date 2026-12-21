@@ -158,6 +158,15 @@ start_stream() {  # output name
         local gpu args=(capture=wlr "output_name=$1" "port=$SUNSHINE_PORT")
         gpu=$(gpu_node)
         [[ -n $gpu ]] && args+=(encoder=vaapi "adapter_name=$gpu")
+        # Sunshine's own service (the app menu's Sunshine) streams the
+        # laptop's screen, on the NVIDIA card, and holds the port: stop it.
+        if ss -Hltnp "sport = :$SUNSHINE_PORT" 2>/dev/null | grep -q '"sunshine"'; then
+            systemctl --user stop app-dev.lizardbyte.app.Sunshine.service
+            for _ in $(seq 50); do
+                ss -Hltn "sport = :$SUNSHINE_PORT" 2>/dev/null | grep -q . || break
+                sleep 0.1
+            done
+        fi
         setsid -f sunshine "${args[@]}" >"$RUN/tablet-sunshine.log" 2>&1
         note_pid sunshine "$SUNSHINE_PORT"
         return
