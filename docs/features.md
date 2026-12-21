@@ -395,7 +395,8 @@ watcher uses sway's window tree plus PipeWire/MPRIS to do better:
   workspace) is logged in the same bucket with `visible: false` — listening time,
   kept separate from screen time.
 
-**`Mod+Shift+t`** turns tracking off (a notification says so), and on again
+**`Mod+Shift+t`** turns tracking off (a popup says so; the notification panel
+doesn't keep it), and on again
 at the next press. Off lasts until then or the next login; the dashboard
 stays up with what was recorded (`sway/scripts/tracking.sh`, which lists
 the trackers it switches).

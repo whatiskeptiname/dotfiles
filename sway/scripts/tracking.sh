@@ -18,7 +18,8 @@ any_running() {
     for u in "${installed[@]}"; do systemctl --user is-active --quiet "$u" && return 0; done
     return 1
 }
-notify() { notify-send -a "Usage tracking" -i "$1" -h string:synchronous:tracking "$2" "$3" 2>/dev/null; }
+# Transient: shown, but not kept in the notification panel.
+notify() { notify-send -e -a "Usage tracking" -i "$1" -h string:synchronous:tracking "$2" "$3" 2>/dev/null; }
 
 if (( ${#installed[@]} == 0 )); then
     notify dialog-information "No tracker installed" "./install.sh --with activitywatch sets one up"

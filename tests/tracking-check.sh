@@ -1,6 +1,6 @@
 #!/bin/bash
 # Checks sway/scripts/tracking.sh (Mod+Shift+t): it stops every tracker
-# that runs and says so, starts them again on the next press, says when
+# that runs and says so (in a notification the panel doesn't keep), starts them again on the next press, says when
 # none is installed, and is bound in sway/config. Stand-in systemctl and
 # notify-send; nothing real is started or stopped.
 # Usage: tests/tracking-check.sh   → "ok tracking" or FAIL
@@ -48,10 +48,13 @@ run
 [ -e "$d/units/aw-watcher-sway.service.on" ] || no "second press: the watcher didn't start again"
 [[ $(note) == *"Usage tracking on"* ]] || no "second press: no 'on' notification (got '$(note)')"
 
-rm -f "$d/units/"*
+cp "$d/units/notes" "$d/all-notes"; rm -f "$d/units/"*
 run
 [[ $(note) == *"No tracker"* ]] || no "nothing installed: it didn't say so (got '$(note)')"
 grep -qs '^start' "$d/units/calls" && no "nothing installed: it tried to start something"
+cat "$d/units/notes" >> "$d/all-notes"
+# Shown, not kept: the notification panel shouldn't fill with these.
+grep -qv -e '-e \|--transient' "$d/all-notes" && no "a notification isn't transient, so the panel keeps it: $(grep -v -e '-e \|--transient' "$d/all-notes" | head -1)"
 
 # shellcheck disable=SC2016  # a literal $mod
 grep -qE '^\s*bindsym \$mod\+Shift\+t exec .*sway/scripts/tracking\.sh' "$repo/sway/config" || no "Mod+Shift+t isn't bound to tracking.sh"
