@@ -90,6 +90,9 @@ struct Tablet {
     usb_hint: gtk::Label,
     password: gtk::PasswordEntry,
     message: gtk::Label,
+    quality: gtk::DropDown,
+    orientation: gtk::DropDown,
+    stream: gtk::DropDown,
     _monitor: Option<gio::FileMonitor>,
 }
 
@@ -639,22 +642,21 @@ impl Displays {
         quality.set_selected(d::quality_in(&saved) as u32);
         let orientation = gtk::DropDown::from_strings(&["Landscape", "Portrait (upright)"]);
         orientation.set_selected(u32::from(d::portrait_in(&saved)));
-        // (each reads the other; weak, so the two don't keep each other alive)
-        let other = orientation.downgrade();
-        quality.connect_selected_notify(move |q| {
-            let portrait = other.upgrade().is_some_and(|o| o.selected() == 1);
-            set_tablet_quality(q.selected() as usize, portrait);
-        });
-        let other = quality.downgrade();
-        orientation.connect_selected_notify(move |o| {
-            let index = other.upgrade().map_or(0, |q| q.selected() as usize);
-            set_tablet_quality(index, o.selected() == 1);
-        });
+        let labels: Vec<&str> = d::STREAMS.iter().map(|s| s.1).collect();
+        let stream = gtk::DropDown::from_strings(&labels);
+        stream.set_selected(d::stream_in(&saved) as u32);
+        for dropdown in [&quality, &orientation, &stream] {
+            let m = self.clone();
+            dropdown.connect_selected_notify(move |_| m.save_tablet_settings());
+        }
         self.add_row("Quality", quality.upcast_ref(),
                      Some("The same layout with more pixels: sharper, but more Wi-Fi and CPU"), Some(t));
         self.add_row("Orientation", orientation.upcast_ref(),
                      Some("Portrait: a tall screen, for the tablet held upright"), Some(t));
-        *self.tablet.borrow_mut() = Some(Tablet { switch, link, address, usb_hint, password, message, _monitor: monitor });
+        self.add_row("Stream with", stream.upcast_ref(),
+                     Some("Moonlight is smoother; pair it at https://localhost:47990"), Some(t));
+        *self.tablet.borrow_mut() = Some(Tablet { switch, link, address, usb_hint, password, message,
+                                                  quality, orientation, stream, _monitor: monitor });
         self.update_tablet();
     }
 
@@ -681,9 +683,38 @@ impl Displays {
         });
     }
 
+    /// Saves the tablet's quality, orientation and stream. While it's on, a
+    /// new size applies at once, and a new stream restarts the stream.
+    fn save_tablet_settings(&self) {
+        let guard = self.tablet.borrow();
+        let Some(t) = guard.as_ref() else { return };
+        let (quality, portrait, stream) =
+            (t.quality.selected() as usize, t.orientation.selected() == 1, t.stream.selected() as usize);
+        drop(guard);
+        use std::os::unix::fs::DirBuilderExt;
+        let dir = d::wayvnc_dir();
+        let before = d::stream_in(&std::fs::read_to_string(dir.join("tablet")).unwrap_or_default());
+        let _ = std::fs::DirBuilder::new().mode(0o700).recursive(true).create(&dir);
+        let _ = std::fs::write(dir.join("tablet"), d::tablet_file(quality, portrait, stream));
+        if let Some(name) = d::tablet_output() {
+            // on now: change it in place (the stream follows the new size)
+            let (mode, scale) = (d::tablet_mode(quality, portrait), d::QUALITIES[quality].1);
+            sway::run(&[format!("output \"{name}\" mode --custom {mode}@60Hz scale {}", d::fmt_g(scale))]);
+            if stream != before {
+                let script = d::tablet_script();
+                let _ = gio::Subprocess::newv(&[script.as_os_str(), std::ffi::OsStr::new("restart")], gio::SubprocessFlags::NONE);
+            }
+        }
+        self.state.borrow_mut().tablet_link_text = None; // (the Connected row depends on the stream)
+        self.update_tablet_link();
+    }
+
     fn update_tablet_link(&self) -> glib::ControlFlow {
+        let moonlight = self.tablet.borrow().as_ref().is_some_and(|t| d::STREAMS[t.stream.selected() as usize].0 == "moonlight");
         let text = if d::tablet_output().is_none() {
             "No (the tablet screen is off)".to_string()
+        } else if moonlight {
+            "Moonlight: see Sunshine's page".to_string()
         } else {
             let ways: std::collections::BTreeSet<String> = d::tablet_viewers().into_iter()
                 .map(|a| if a == "127.0.0.1" { "USB".into() } else { format!("Wi-Fi ({a})") }).collect();
@@ -916,18 +947,6 @@ fn set_tablet_password(password: &str) {
         .and_then(|mut f| f.write_all(d::with_password(&text, password).as_bytes()));
     if written.is_ok() {
         let _ = std::fs::rename(&tmp, &config);
-    }
-}
-
-fn set_tablet_quality(index: usize, portrait: bool) {
-    use std::os::unix::fs::DirBuilderExt;
-    let dir = d::wayvnc_dir();
-    let _ = std::fs::DirBuilder::new().mode(0o700).recursive(true).create(&dir);
-    let _ = std::fs::write(dir.join("tablet"), d::quality_file(index, portrait));
-    if let Some(name) = d::tablet_output() {
-        // on now: change it in place (the stream follows the new size)
-        let (mode, scale) = (d::tablet_mode(index, portrait), d::QUALITIES[index].1);
-        sway::run(&[format!("output \"{name}\" mode --custom {mode}@60Hz scale {}", d::fmt_g(scale))]);
     }
 }
 

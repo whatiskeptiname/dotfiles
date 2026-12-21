@@ -313,6 +313,32 @@ its address), or not yet. If "Over USB" says stuck (adb lists the tablet as
 offline), replug it, and if that doesn't help, use another cable: a cable
 that charges fine can still lose data (adb's log, `/tmp/adb.$UID.log`, then
 shows "write terminated: Connection timed out").
+
+**Moonlight instead of VNC.** "Stream with" in the tablet settings picks
+what streams the screen: VNC (wayvnc, for AVNC) or Moonlight (Sunshine,
+for the Moonlight app). Moonlight gets real video, H.264, HEVC or AV1 made
+by the GPU, so moving pictures stay smooth where VNC's JPEG pictures stutter.
+Changing it while the screen is on restarts only the stream. `tablet.sh`
+runs Sunshine with your own config (`~/.config/sunshine`: its login and
+paired devices) plus sway's capture of just the tablet's screen, encoded
+on the AMD or Intel GPU (VA-API) so the NVIDIA card can stay asleep; its
+log is `$XDG_RUNTIME_DIR/tablet-sunshine.log`. Sunshine isn't installed by
+`install.sh`; on Fedora:
+
+```bash
+sudo dnf copr enable lizardbyte/stable
+sudo dnf install Sunshine mesa-va-drivers-freeworld   # (the second: AMD's encoder, RPM Fusion)
+sudo firewall-cmd --permanent --zone=public --add-port={47984,47989,48010}/tcp --add-port=47998-48000/udp
+sudo firewall-cmd --reload
+```
+
+With the tablet screen on, open Sunshine's page on the laptop,
+https://localhost:47990 (it isn't opened to the network), and make a login
+the first time. In Moonlight, add the laptop by its address; it shows a
+PIN, which goes in the page's PIN tab. Then open Desktop. Moonlight streams
+over UDP, which `adb reverse` can't carry, so it's Wi-Fi only; set its
+resolution to the tablet screen's size (Quality) for a sharp picture.
+
 ## Claude Code Notifications (`claude/hooks/claude-notify.sh`)
 Run by Claude Code's `Stop` and `Notification` hooks:
 - **Done** — `Claude · <project> · done in 1m 10s`, with your request and the

@@ -32,8 +32,13 @@ STATE=$HOME/.local/state/displays.json
 # or 2x the pixels (the Xiaomi Pad 8's panel is 3200×2136); upright
 # (Orientation: Portrait) with width and height swapped, 1068×1600 and so on.
 MODE=1600x1068 SCALE=1
+# Stream with (display settings): vnc (wayvnc, for AVNC) or moonlight
+# (Sunshine, for the Moonlight app: hardware H.264/HEVC/AV1, smoother).
+STREAM=vnc
 [[ -f $CONF/tablet ]] && . "$CONF/tablet"
 MODE=${TABLET_MODE:-$MODE} SCALE=${TABLET_SCALE:-$SCALE}
+[[ $STREAM == moonlight ]] || STREAM=vnc
+SUNSHINE_PORT=${TABLET_SUNSHINE_PORT:-47989}   # (another only for testing)
 
 notify() { notify-send -a Tablet -i tablet "$@" 2>/dev/null || true; }
 
@@ -62,7 +67,7 @@ stop_stream() {
     if running; then
         local pid; pid=$(cat "$PIDF")
         kill "$pid"
-        for _ in $(seq 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.05; done
+        for _ in $(seq 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.05; done
     fi
     rm -f "$PIDF"
 }
@@ -145,6 +150,18 @@ cleanup() {
 }
 
 start_stream() {  # output name
+    if [[ $STREAM == moonlight ]]; then
+        # Sunshine, with your config (~/.config/sunshine: login, paired
+        # devices) and these on top: sway's capture of the tablet's screen
+        # only, encoded by the GPU that isn't NVIDIA's (VA-API; NVIDIA's
+        # would wake that card). Its log: $RUN/tablet-sunshine.log.
+        local gpu args=(capture=wlr "output_name=$1" "port=$SUNSHINE_PORT")
+        gpu=$(gpu_node)
+        [[ -n $gpu ]] && args+=(encoder=vaapi "adapter_name=$gpu")
+        setsid -f sunshine "${args[@]}" >"$RUN/tablet-sunshine.log" 2>&1
+        note_pid sunshine "$SUNSHINE_PORT"
+        return
+    fi
     # -r draws the pointer into the picture: sway keeps it on a layer of its
     # own, which the capture leaves out. -f 120: capture up to 120 times a
     # second, which wayvnc's author recommends for a steady 60 (it costs
@@ -153,14 +170,26 @@ start_stream() {  # output name
     local perf=() log=/dev/null
     [[ -n ${TABLET_PERF:-} ]] && perf=(-p) log=$RUN/tablet-wayvnc.log
     setsid -f wayvnc -C "$CONF/config" -o "$1" -f 120 -r "${perf[@]}" >"$log" 2>&1
+    note_pid wayvnc "$PORT"
+}
+
+note_pid() {  # program port: wait for it to listen, and note its pid (whichever streams)
     local pid=""
-    for _ in $(seq 20); do   # wait for it to listen
-        pid=$(ss -Hltnp "sport = :$PORT" 2>/dev/null | grep -o 'wayvnc",pid=[0-9]*' | grep -o '[0-9]*$' | head -1)
+    for _ in $(seq 100); do
+        pid=$(ss -Hltnp "sport = :$2" 2>/dev/null | grep -o "\"$1\",pid=[0-9]*" | grep -o '[0-9]*$' | head -1)
         [[ -n $pid ]] && break
         sleep 0.1
     done
     [[ -n $pid ]] || return 1
     echo "$pid" > "$PIDF"
+}
+
+gpu_node() {  # the render node of an AMD or Intel GPU, for Sunshine's encoder
+    local n driver
+    for n in /dev/dri/renderD*; do
+        driver=$(basename "$(readlink -f "/sys/class/drm/${n##*/}/device/driver")")
+        [[ $driver == amdgpu || $driver == i915 || $driver == xe ]] && { echo "$n"; return; }
+    done
 }
 
 on() {
@@ -183,9 +212,26 @@ on() {
         cleanup
         notify "Tablet screen" "wayvnc didn't start"; exit 1
     fi
-    usb_start
     local ip; ip=$(ip -4 route get 1.1.1.1 2>/dev/null | grep -o 'src [0-9.]*' | cut -d' ' -f2)
-    notify "Tablet screen on" "In AVNC: ${ip:-this laptop} (Wi-Fi) or 127.0.0.1 (USB), port $PORT, user tablet.\nThe password is in the display settings (Mod+Shift+p)."
+    if [[ $STREAM == moonlight ]]; then
+        notify "Tablet screen on (Moonlight)" "In Moonlight: add ${ip:-this laptop}, open Desktop.\nFirst time: Sunshine's page, https://localhost:47990, sets a login and takes Moonlight's PIN."
+    else
+        usb_start
+        notify "Tablet screen on" "In AVNC: ${ip:-this laptop} (Wi-Fi) or 127.0.0.1 (USB), port $PORT, user tablet.\nThe password is in the display settings (Mod+Shift+p)."
+    fi
+}
+
+# restart: the stream again (a new password, or the other kind chosen), on
+# the same screen. USB matters only to VNC.
+restart() {
+    running && [[ -f $OUTF ]] || return 0
+    stop_stream
+    start_stream "$(cat "$OUTF")"
+    if [[ $STREAM == vnc ]]; then
+        [[ -f $USBPID ]] && kill -0 "$(cat "$USBPID")" 2>/dev/null || usb_start
+    else
+        usb_stop
+    fi
 }
 
 case $1 in
@@ -193,7 +239,7 @@ case $1 in
     on)      running || { cleanup; on; } ;;
     off)     cleanup ;;
     status)  running && echo on || echo off ;;
-    restart) running && [[ -f $OUTF ]] && { stop_stream; start_stream "$(cat "$OUTF")"; } ;;
+    restart) restart ;;
     setup)   setup ;;
     usb-watch) usb_watch ;;   # (started by on)
     *)       echo "usage: $0 on|off|status|restart|setup" >&2; exit 1 ;;

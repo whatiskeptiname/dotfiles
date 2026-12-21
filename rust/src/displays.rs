@@ -874,10 +874,21 @@ pub fn open_on(outputs: &Value) -> Option<String> {
         .and_then(|o| o["name"].as_str()).map(String::from)
 }
 
-/// The tablet's settings file for a quality and orientation.
-pub fn quality_file(index: usize, portrait: bool) -> String {
-    format!("# Written by desk-ui displays: the tablet screen's quality\nMODE={}\nSCALE={}\n",
-            tablet_mode(index, portrait), fmt_g(QUALITIES[index].1))
+/// What streams the tablet's screen (tablet.sh's STREAM): wayvnc for a VNC
+/// app such as AVNC, or Sunshine for Moonlight (hardware video, smoother).
+pub const STREAMS: [(&str, &str); 2] = [("vnc", "VNC (AVNC)"), ("moonlight", "Moonlight (Sunshine)")];
+
+/// The stream chosen in the tablet's settings file (an index into STREAMS).
+pub fn stream_in(text: &str) -> usize {
+    let value = text.lines().filter_map(|l| l.split_once('=')).find(|(k, _)| k.trim() == "STREAM")
+        .map(|(_, v)| v.trim().to_string()).unwrap_or_default();
+    STREAMS.iter().position(|s| s.0 == value).unwrap_or(0)
+}
+
+/// The tablet's settings file: quality, orientation and stream.
+pub fn tablet_file(quality: usize, portrait: bool, stream: usize) -> String {
+    format!("# Written by desk-ui displays: the tablet screen's settings\nMODE={}\nSCALE={}\nSTREAM={}\n",
+            tablet_mode(quality, portrait), fmt_g(QUALITIES[quality].1), STREAMS[stream].0)
 }
 
 /// This laptop's address on the network (no packet is sent).
@@ -1160,7 +1171,7 @@ mod tests {
         assert_eq!(password_problem("goodpass"), None);
         assert_eq!(quality_in("# c\nMODE=2400x1602\nSCALE=1.5\n"), 1);
         assert_eq!(quality_in(""), 0);
-        assert_eq!(quality_file(2, false), "# Written by desk-ui displays: the tablet screen's quality\nMODE=3200x2136\nSCALE=2\n");
+        assert_eq!(tablet_file(2, false, 0), "# Written by desk-ui displays: the tablet screen's settings\nMODE=3200x2136\nSCALE=2\nSTREAM=vnc\n");
     }
 
     #[test]
@@ -1186,11 +1197,23 @@ mod tests {
         assert_eq!(tablet_mode(0, false), "1600x1068");
         assert_eq!(tablet_mode(0, true), "1068x1600");
         assert_eq!(tablet_mode(2, true), "2136x3200");
-        assert_eq!(quality_file(1, true), "# Written by desk-ui displays: the tablet screen's quality\nMODE=1602x2400\nSCALE=1.5\n");
+        assert_eq!(tablet_file(1, true, 0), "# Written by desk-ui displays: the tablet screen's settings\nMODE=1602x2400\nSCALE=1.5\nSTREAM=vnc\n");
         assert_eq!(quality_in("MODE=1602x2400\nSCALE=1.5\n"), 1, "a portrait size is still that quality");
         assert!(portrait_in("MODE=2136x3200\n"));
         assert!(!portrait_in("MODE=3200x2136\n"));
         assert!(!portrait_in(""), "landscape until chosen");
+    }
+
+    #[test]
+    fn the_tablet_streams_with_vnc_or_moonlight() {
+        assert_eq!(STREAMS.map(|s| s.0), ["vnc", "moonlight"], "tablet.sh's STREAM values");
+        assert_eq!(stream_in(""), 0, "VNC until chosen");
+        assert_eq!(stream_in("MODE=1600x1068\nSTREAM=moonlight\n"), 1);
+        assert_eq!(stream_in("STREAM=something\n"), 0);
+        let file = tablet_file(2, true, 1);
+        assert!(file.ends_with("MODE=2136x3200\nSCALE=2\nSTREAM=moonlight\n"), "{file}");
+        // Each setting is read back on its own, so changing one keeps the others.
+        assert_eq!((quality_in(&file), portrait_in(&file), stream_in(&file)), (2, true, 1));
     }
 
     #[test]

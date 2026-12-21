@@ -2,7 +2,10 @@
 # Checks sway/scripts/tablet.sh with the real wayvnc in the hidden test
 # session: "on" makes the virtual screen and streams it with a 120 fps cap
 # (wayvnc's author: 120 to get a steady 60), "off" ends both, and
-# TABLET_PERF=1 logs wayvnc's performance counters. A throwaway home with
+# TABLET_PERF=1 logs wayvnc's performance counters. With STREAM=moonlight
+# in the tablet settings, "on" streams with Sunshine instead (sway's
+# capture, the AMD/Intel GPU's encoder, only the tablet's screen), and
+# "restart" switches to whichever is chosen now. A throwaway home with
 # a wayvnc config listening on 127.0.0.1 only, on a test port; a stand-in
 # adb, so the real adb server is left alone.
 # Usage: tests/tablet-check.sh   → "ok tablet" or FAIL
@@ -33,6 +36,15 @@ swaymsg -t get_outputs | jq -r '[.[].name] | join(",")' > "$OUT/outputs-off"
 TABLET_PERF=1 "$t" on; echo "$(args)" > "$OUT/perf"
 sleep 2; cp "$XDG_RUNTIME_DIR/tablet-wayvnc.log" "$OUT/perf.log" 2>/dev/null
 "$t" off
+printf 'MODE=1600x1068\nSCALE=1\nSTREAM=moonlight\n' > "$HOME/.config/wayvnc/tablet"
+export TABLET_SUNSHINE_PORT=$((PORT + 100))
+"$t" on; sleep 1; echo "$("$t" status) | $(args)" > "$OUT/sun"
+cat "$XDG_RUNTIME_DIR/tablet-output" > "$OUT/sun-output" 2>/dev/null
+printf 'MODE=1600x1068\nSCALE=1\nSTREAM=vnc\n' > "$HOME/.config/wayvnc/tablet"
+"$t" restart; echo "$("$t" status) | $(args)" > "$OUT/back"
+printf 'MODE=1600x1068\nSCALE=1\nSTREAM=moonlight\n' > "$HOME/.config/wayvnc/tablet"
+"$t" restart; sleep 1; "$t" off; echo "$("$t" status)" > "$OUT/sun-off"
+pgrep -u "$(id -u)" -x sunshine > /dev/null && p=$(pgrep -u "$(id -u)" -x sunshine | while read -r q; do tr '\0' '\n' < "/proc/$q/environ" 2>/dev/null | grep -qx "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" && echo "$q"; done) && echo "$p" > "$OUT/sun-left"
 EOF
 SHOT_WAIT=1 SHOT_SETUP="OUT='$out' REPO='$repo' PORT=$port; . '$out/run.sh'" \
     "$here/nested-shot.sh" "$out/shot.png" true > /dev/null 2>&1
@@ -47,5 +59,16 @@ on=$(cat "$out/on" 2>/dev/null)
 [[ $(cat "$out/outputs-off" 2>/dev/null) == *HEADLESS-2* ]] && no "'tablet.sh off' left the virtual screen"
 [[ $(cat "$out/perf" 2>/dev/null) == *" -p "* ]] || no "TABLET_PERF=1 didn't turn on wayvnc's counters: $(cat "$out/perf" 2>/dev/null)"
 [ -e "$out/perf.log" ] || no "TABLET_PERF=1 wrote no log in \$XDG_RUNTIME_DIR/tablet-wayvnc.log"
+if command -v sunshine > /dev/null; then
+    sun=$(cat "$out/sun" 2>/dev/null) screen=$(cat "$out/sun-output" 2>/dev/null)
+    [[ $sun == "on | "*sunshine* ]] || no "STREAM=moonlight: 'on' didn't start Sunshine: ${sun:-nothing}"
+    for want in capture=wlr encoder=vaapi "output_name=$screen" "port=$((port + 100))"; do
+        [[ " $sun " == *" $want "* ]] || no "Sunshine isn't started with $want: $sun"
+    done
+    [[ $sun == *adapter_name=/dev/dri/renderD* ]] || no "Sunshine has no GPU to encode on: $sun"
+    [[ $(cat "$out/back" 2>/dev/null) == "on | wayvnc "* ]] || no "restart after choosing VNC didn't switch to wayvnc: $(cat "$out/back" 2>/dev/null)"
+    [[ $(cat "$out/sun-off" 2>/dev/null) == off ]] || no "'tablet.sh off' left Sunshine running"
+    [ -s "$out/sun-left" ] && no "a Sunshine of the test session is still running after off"
+fi
 (( fail )) || echo "ok tablet"
 exit $fail
