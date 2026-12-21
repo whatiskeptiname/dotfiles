@@ -966,15 +966,8 @@ pub fn main() -> i32 {
         }
         let w = window.borrow_mut().get_or_insert_with(|| Displays::new(app)).clone();
         w.window.present();
-        // Open it on the screen in use, but never the tablet's: that one may
-        // not be watched (or connected).
-        let outputs = sway::outputs();
-        let tablet = d::tablet_output();
-        let active: Vec<&serde_json::Value> = outputs.as_array().into_iter().flatten()
-            .filter(|o| o["active"].as_bool().unwrap_or(false)).collect();
-        let usable = |o: &&&serde_json::Value| o["name"].as_str() != tablet.as_deref();
-        let Some(target) = active.iter().filter(usable).find(|o| o["focused"].as_bool().unwrap_or(false))
-            .or_else(|| active.iter().find(usable)).and_then(|o| o["name"].as_str()).map(String::from) else { return };
+        // Open it on the screen with the active window (the tablet's too).
+        let Some(target) = d::open_on(&sway::outputs()) else { return };
         let tries = std::cell::Cell::new(20);
         glib::timeout_add_local(Duration::from_millis(50), move || {
             // A new window reaches sway a moment after present(). Sticky

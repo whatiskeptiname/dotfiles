@@ -205,7 +205,7 @@ PipeWire reads them when it starts (log in again, or
 A window for arranging screens, much like Windows' Settings > Display. Open it
 with `Mod+Shift+p`, from the button under the brightness slider (click the
 brightness icon), or from the notification that pops up when you plug in a
-screen.
+screen. It opens on the screen with the active window, the tablet's too.
 
 - **Arrange**: the screens show as numbered boxes in their real layout. Drag
   one where you want it; on release it snaps against the others, edges

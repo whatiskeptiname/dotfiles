@@ -865,6 +865,15 @@ pub fn tablet_mode(index: usize, portrait: bool) -> String {
     tablet_size(QUALITIES[index].0, portrait)
 }
 
+/// Where the display settings open (sway's outputs): the screen with the
+/// active window, the tablet's too, else the first screen that's on.
+pub fn open_on(outputs: &Value) -> Option<String> {
+    let active: Vec<&Value> = outputs.as_array().into_iter().flatten()
+        .filter(|o| o["active"].as_bool().unwrap_or(false)).collect();
+    active.iter().find(|o| o["focused"].as_bool().unwrap_or(false)).or(active.first())
+        .and_then(|o| o["name"].as_str()).map(String::from)
+}
+
 /// The tablet's settings file for a quality and orientation.
 pub fn quality_file(index: usize, portrait: bool) -> String {
     format!("# Written by desk-ui displays: the tablet screen's quality\nMODE={}\nSCALE={}\n",
@@ -1152,6 +1161,22 @@ mod tests {
         assert_eq!(quality_in("# c\nMODE=2400x1602\nSCALE=1.5\n"), 1);
         assert_eq!(quality_in(""), 0);
         assert_eq!(quality_file(2, false), "# Written by desk-ui displays: the tablet screen's quality\nMODE=3200x2136\nSCALE=2\n");
+    }
+
+    #[test]
+    fn opens_on_the_screen_with_the_active_window() {
+        let outputs = |focused: &str| json!([
+            {"name": "eDP-1", "active": true, "focused": focused == "eDP-1"},
+            {"name": "HDMI-A-1", "active": true, "focused": focused == "HDMI-A-1"},
+            {"name": "HEADLESS-1", "active": true, "focused": focused == "HEADLESS-1"},
+            {"name": "DP-1", "active": false, "focused": false}
+        ]);
+        assert_eq!(open_on(&outputs("HDMI-A-1")).as_deref(), Some("HDMI-A-1"));
+        // The tablet too: its window being the active one means you're on it.
+        assert_eq!(open_on(&outputs("HEADLESS-1")).as_deref(), Some("HEADLESS-1"));
+        // None focused (sway starting): the first screen that's on.
+        assert_eq!(open_on(&outputs("")).as_deref(), Some("eDP-1"));
+        assert_eq!(open_on(&json!([])), None);
     }
 
     #[test]
