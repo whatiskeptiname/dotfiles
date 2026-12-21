@@ -307,6 +307,9 @@ bindsym $mod+n exec swaync-client -t
 # Toggle focus mode (mute all notifications)
 bindsym $mod+Shift+n exec ~/.config/sway/scripts/notify-osd.sh dnd-toggle
 
+# Usage tracking off, or back on (on again at the next login)
+bindsym $mod+Shift+t exec ~/.config/sway/scripts/tracking.sh
+
 # Waybar + burn-in prevention (randomizes wallpaper, bar position, which
 # side gets sensors vs. controls, and the accent gradient/border color)
 exec_always $HOME/.config/sway/scripts/burn-in.sh

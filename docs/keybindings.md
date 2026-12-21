@@ -12,6 +12,7 @@
 | `Mod+o` | File manager (Thunar) |
 | `Mod+n` | Toggle notification center (swaync) |
 | `Mod+Shift+n` | Toggle focus mode (mute all notifications / DND) |
+| `Mod+Shift+t` | Usage tracking off, or back on (on again at the next login) |
 | `Mod+Shift+p`, `XF86Display` | Display settings: arrange screens, resolution, refresh rate, scale, orientation (again: close it) |
 | `Mod+Shift+s` | Screenshot — select region → annotate (grim+slurp+swappy) |
 | `Mod+Escape` | Lock the screen |
