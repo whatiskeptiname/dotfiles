@@ -59,7 +59,8 @@ fi
 # No windows: the switcher still opens (rofi closes at once on an empty
 # list), with one row that can't be picked saying so and which key opens
 # the launcher, set apart from a window's row: two centred lines, an
-# icon above them, nothing highlighted. Enter switches to nothing.
+# icon above them, nothing highlighted, no search field (nothing to search).
+# Enter switches to nothing.
 mkdir -p "$d/bin"
 printf '#!/bin/bash\nprintf "%%s\\n" "$@" > "%s/rofi.args"\ncat > "%s/rofi.rows"\necho "$ROFI_TYPED"\n' "$d" "$d" > "$d/bin/rofi"
 printf '#!/bin/bash\necho "$*" >> "%s/swaymsg.log"\n' "$d" > "$d/bin/swaymsg"
@@ -77,7 +78,7 @@ grep -qx -- '-eh' <<< "$args" && [ "$(grep -A1 -x -- '-eh' <<< "$args" | tail -1
     { echo "FAIL: the row isn't two lines high (-eh 2): $args"; exit 1; }
 grep -q -E 'No apps are running[^~]*~[^~]*Mod\+d' <<< "$rows" || { echo "FAIL: the hint isn't on a line of its own: $rows"; exit 1; }
 theme=$args  # (its -theme-str spans lines)
-for want in 'horizontal-align: 0.5' 'orientation: vertical' 'selected.normal { background-color: transparent'; do
+for want in 'inputbar { children: [ icon-search, prompt ]; }' 'horizontal-align: 0.5' 'orientation: vertical' 'selected.normal { background-color: transparent'; do
     grep -q -F "$want" <<< "$theme" || { echo "FAIL: the empty row's look lacks '$want': $theme"; exit 1; }
 done
 grep -q 'No apps are running' <<< "$rows" || { echo "FAIL: no 'No apps are running' row: $rows"; exit 1; }

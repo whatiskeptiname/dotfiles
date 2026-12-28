@@ -99,7 +99,8 @@ if [ "${1:-}" = --rows ]; then
 fi
 # No windows: still open (rofi closes at once on an empty list), with one
 # row that can't be picked saying so, set apart from a window's row: an
-# icon over two centred lines, nothing highlighted. Rows end in
+# icon over two centred lines, nothing highlighted, and no search field
+# (no cursor: there's nothing to search). Rows end in
 # '|' here (-sep), so the row's newline is its second line. Esc or a
 # click outside closes it.
 if [ ${#ids[@]} -eq 0 ]; then
@@ -108,7 +109,7 @@ if [ ${#ids[@]} -eq 0 ]; then
         preferences-system-windows-symbolic |
         rofi -dmenu -i -markup-rows -show-icons -no-custom -sep '|' -eh 2 \
             -theme "$here/../../rofi/switcher.rasi" -p "Windows" \
-            -theme-str 'entry { placeholder: "No windows open"; }
+            -theme-str 'inputbar { children: [ icon-search, prompt ]; }
                 listview { lines: 1; }
                 element { orientation: vertical; padding: 24px 12px 20px; spacing: 10px; }
                 element selected.normal { background-color: transparent; }
