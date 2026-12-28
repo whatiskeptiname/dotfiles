@@ -90,6 +90,7 @@ input type:touchpad {
     tap_button_map lrm
     dwt enabled
     scroll_method two_finger
+    scroll_factor 0.5          # half speed: finer, slower scrolling
     middle_emulation enabled
     accel_profile adaptive
 }
