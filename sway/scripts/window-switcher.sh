@@ -98,12 +98,23 @@ if [ "${1:-}" = --rows ]; then
     exit 0
 fi
 # No windows: still open (rofi closes at once on an empty list), with one
-# row that can't be picked saying so. Esc or a click outside closes it.
+# row that can't be picked saying so, set apart from a window's row: an
+# icon over two centred lines, nothing highlighted. Rows end in
+# '|' here (-sep), so the row's newline is its second line. Esc or a
+# click outside closes it.
 if [ ${#ids[@]} -eq 0 ]; then
-    printf '%s\0icon\x1f%s\x1fnonselectable\x1ftrue\n' \
-        'No apps are running   <span alpha="55%">Mod+d opens the launcher</span>' preferences-system-windows-symbolic |
-        rofi -dmenu -i -markup-rows -show-icons -no-custom -theme "$here/../../rofi/switcher.rasi" -p "Windows" \
-            -theme-str 'entry { placeholder: "No windows open"; }' > /dev/null
+    printf '%s\0icon\x1f%s\x1fnonselectable\x1ftrue|' \
+        $'<span size="large">No apps are running</span>\n<span alpha="55%" size="small">Press Mod+d to open the launcher</span>' \
+        preferences-system-windows-symbolic |
+        rofi -dmenu -i -markup-rows -show-icons -no-custom -sep '|' -eh 2 \
+            -theme "$here/../../rofi/switcher.rasi" -p "Windows" \
+            -theme-str 'entry { placeholder: "No windows open"; }
+                listview { lines: 1; }
+                element { orientation: vertical; padding: 24px 12px 20px; spacing: 10px; }
+                element selected.normal { background-color: transparent; }
+                element-icon { size: 48px; horizontal-align: 0.5; text-color: inherit; }
+                element-icon selected.normal { background-color: transparent; }
+                element-text { horizontal-align: 0.5; }' > /dev/null
     exit 0
 fi
 

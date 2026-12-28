@@ -58,7 +58,8 @@ if [ "$rows" != "$want_rows" ]; then
 fi
 # No windows: the switcher still opens (rofi closes at once on an empty
 # list), with one row that can't be picked saying so and which key opens
-# the launcher; Enter switches to nothing.
+# the launcher, set apart from a window's row: two centred lines, an
+# icon above them, nothing highlighted. Enter switches to nothing.
 mkdir -p "$d/bin"
 printf '#!/bin/bash\nprintf "%%s\\n" "$@" > "%s/rofi.args"\ncat > "%s/rofi.rows"\necho "$ROFI_TYPED"\n' "$d" "$d" > "$d/bin/rofi"
 printf '#!/bin/bash\necho "$*" >> "%s/swaymsg.log"\n' "$d" > "$d/bin/swaymsg"
@@ -68,8 +69,17 @@ ROFI_TYPED=-1 PATH="$d/bin:$PATH" SWAY_TREE="$d/empty.json" "$repo/sway/scripts/
 args=$(cat "$d/rofi.args" 2>/dev/null)
 [ -n "$args" ] || { echo "FAIL: with no windows, the switcher didn't open (exit $code)"; exit 1; }
 [ $code -eq 0 ] || { echo "FAIL: with no windows, the switcher exits $code"; exit 1; }
-rows=$(tr '\0\037' '|^' < "$d/rofi.rows" 2>/dev/null)
-[ "$(wc -l < "$d/rofi.rows" 2>/dev/null)" = 1 ] || { echo "FAIL: with no windows, not exactly one row: $rows"; exit 1; }
+rows=$(tr '\0\037\n' '|^~' < "$d/rofi.rows" 2>/dev/null)
+sep=$(grep -A1 -x -- '-sep' <<< "$args" | tail -1)
+[ -n "$sep" ] && [ "$(tr -cd "$sep" < "$d/rofi.rows" | wc -c)" -le 1 ] ||
+    { echo "FAIL: with no windows, not exactly one row (rows split by -sep): $rows | $args"; exit 1; }
+grep -qx -- '-eh' <<< "$args" && [ "$(grep -A1 -x -- '-eh' <<< "$args" | tail -1)" = 2 ] ||
+    { echo "FAIL: the row isn't two lines high (-eh 2): $args"; exit 1; }
+grep -q -E 'No apps are running[^~]*~[^~]*Mod\+d' <<< "$rows" || { echo "FAIL: the hint isn't on a line of its own: $rows"; exit 1; }
+theme=$args  # (its -theme-str spans lines)
+for want in 'horizontal-align: 0.5' 'orientation: vertical' 'selected.normal { background-color: transparent'; do
+    grep -q -F "$want" <<< "$theme" || { echo "FAIL: the empty row's look lacks '$want': $theme"; exit 1; }
+done
 grep -q 'No apps are running' <<< "$rows" || { echo "FAIL: no 'No apps are running' row: $rows"; exit 1; }
 grep -q 'Mod+d' <<< "$rows" || { echo "FAIL: the row doesn't say Mod+d opens the launcher: $rows"; exit 1; }
 grep -q -F '^nonselectable^true' <<< "$rows" || { echo "FAIL: the row can be picked: $rows"; exit 1; }
