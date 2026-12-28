@@ -90,7 +90,6 @@ input type:touchpad {
     tap_button_map lrm
     dwt enabled
     scroll_method two_finger
-    scroll_factor 0.5          # half speed: finer, slower scrolling
     middle_emulation enabled
     accel_profile adaptive
 }
@@ -310,6 +309,9 @@ bindsym $mod+Shift+n exec ~/.config/sway/scripts/notify-osd.sh dnd-toggle
 
 # Usage tracking off, or back on (on again at the next login)
 bindsym $mod+Shift+t exec ~/.config/sway/scripts/tracking.sh
+
+# Slow (half-speed) touchpad scrolling, or back to normal
+bindsym $mod+Mod1+s exec ~/.config/sway/scripts/scroll-speed.sh
 
 # Waybar + burn-in prevention (randomizes wallpaper, bar position, which
 # side gets sensors vs. controls, and the accent gradient/border color)
