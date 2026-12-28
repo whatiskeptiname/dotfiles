@@ -1,6 +1,6 @@
 #!/bin/bash
 # Checks sway/scripts/scroll-speed.sh, Mod+Ctrl+s: the touchpad's scrolling
-# goes from normal to a quarter speed and back, read from sway each time, with a
+# goes from normal to an eighth of the speed and back, read from sway each time, with a
 # short popup that isn't kept in the notification panel. Stand-ins for
 # swaymsg (a touchpad at a given speed; logs commands) and notify-send.
 # Usage: tests/scroll-speed-check.sh   → "ok scroll speed" or FAIL
@@ -34,8 +34,8 @@ run() { PATH="$out/bin:$PATH" "$s"; }
 
 fail=0; no() { echo "FAIL: $*"; fail=1; }
 echo 1.0 > "$out/touchpad"
-run; [ "$(cat "$out/touchpad")" = 0.25 ] || no "from normal, the toggle didn't slow it to a quarter: $(cat "$out/touchpad")"
-grep -q 'input type:touchpad scroll_factor 0.25' "$out/sway.log" || no "not set for the touchpads: $(cat "$out/sway.log")"
+run; [ "$(cat "$out/touchpad")" = 0.125 ] || no "from normal, the toggle didn't slow it to an eighth: $(cat "$out/touchpad")"
+grep -q 'input type:touchpad scroll_factor 0.125' "$out/sway.log" || no "not set for the touchpads: $(cat "$out/sway.log")"
 tail -1 "$out/notify.log" | grep -q 'Slow scrolling on' || no "no 'Slow scrolling on' popup: $(tail -1 "$out/notify.log")"
 run; [ "$(cat "$out/touchpad")" = 1 ] || no "from slow, the toggle didn't go back to normal: $(cat "$out/touchpad")"
 tail -1 "$out/notify.log" | grep -q 'Slow scrolling off' || no "no 'Slow scrolling off' popup: $(tail -1 "$out/notify.log")"

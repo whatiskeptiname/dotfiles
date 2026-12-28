@@ -310,7 +310,7 @@ bindsym $mod+Shift+n exec ~/.config/sway/scripts/notify-osd.sh dnd-toggle
 # Usage tracking off, or back on (on again at the next login)
 bindsym $mod+Shift+t exec ~/.config/sway/scripts/tracking.sh
 
-# Slow (quarter-speed) touchpad scrolling, or back to normal
+# Slow (eighth-speed) touchpad scrolling, or back to normal
 bindsym $mod+Control+s exec ~/.config/sway/scripts/scroll-speed.sh
 
 # Waybar + burn-in prevention (randomizes wallpaper, bar position, which
