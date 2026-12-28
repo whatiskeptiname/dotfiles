@@ -6,7 +6,7 @@
 |-----|--------|
 | `Mod+Return` | Terminal (kitty) |
 | `Mod+d` | App launcher (rofi) |
-| `Mod+Tab` | Window switcher: most recent first, the previous window preselected (rofi) |
+| `Mod+Tab` | Window switcher: most recent first, the previous window preselected (rofi); with no windows open it says so, and that `Mod+d` opens the launcher |
 | `Mod+c` | Google Chrome |
 | `Mod+p` | VS Code |
 | `Mod+o` | File manager (Thunar) |

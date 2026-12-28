@@ -56,4 +56,23 @@ want_rows=$(printf '%s\n' \
 if [ "$rows" != "$want_rows" ]; then
     echo "FAIL: rows"; echo "--- got:"; printf '%s\n' "$rows"; echo "--- want:"; printf '%s\n' "$want_rows"; exit 1
 fi
+# No windows: the switcher still opens (rofi closes at once on an empty
+# list), with one row that can't be picked saying so and which key opens
+# the launcher; Enter switches to nothing.
+mkdir -p "$d/bin"
+printf '#!/bin/bash\nprintf "%%s\\n" "$@" > "%s/rofi.args"\ncat > "%s/rofi.rows"\necho "$ROFI_TYPED"\n' "$d" "$d" > "$d/bin/rofi"
+printf '#!/bin/bash\necho "$*" >> "%s/swaymsg.log"\n' "$d" > "$d/bin/swaymsg"
+chmod +x "$d/bin/"*
+echo '{"id":1,"type":"root","focus":[10],"nodes":[{"id":10,"type":"output","name":"eDP-1","focus":[21],"nodes":[{"id":21,"type":"workspace","name":"1","focus":[],"nodes":[],"floating_nodes":[]}],"floating_nodes":[]}],"floating_nodes":[]}' > "$d/empty.json"
+ROFI_TYPED=-1 PATH="$d/bin:$PATH" SWAY_TREE="$d/empty.json" "$repo/sway/scripts/window-switcher.sh"; code=$?
+args=$(cat "$d/rofi.args" 2>/dev/null)
+[ -n "$args" ] || { echo "FAIL: with no windows, the switcher didn't open (exit $code)"; exit 1; }
+[ $code -eq 0 ] || { echo "FAIL: with no windows, the switcher exits $code"; exit 1; }
+rows=$(tr '\0\037' '|^' < "$d/rofi.rows" 2>/dev/null)
+[ "$(wc -l < "$d/rofi.rows" 2>/dev/null)" = 1 ] || { echo "FAIL: with no windows, not exactly one row: $rows"; exit 1; }
+grep -q 'No apps are running' <<< "$rows" || { echo "FAIL: no 'No apps are running' row: $rows"; exit 1; }
+grep -q 'Mod+d' <<< "$rows" || { echo "FAIL: the row doesn't say Mod+d opens the launcher: $rows"; exit 1; }
+grep -q -F '^nonselectable^true' <<< "$rows" || { echo "FAIL: the row can be picked: $rows"; exit 1; }
+grep -qx -- '-no-custom' <<< "$args" || { echo "FAIL: typed text would be taken as a choice: $args"; exit 1; }
+[ -e "$d/swaymsg.log" ] && { echo "FAIL: with no windows, Enter focused something: $(cat "$d/swaymsg.log")"; exit 1; }
 echo "ok switcher"

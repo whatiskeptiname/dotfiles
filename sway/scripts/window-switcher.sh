@@ -5,7 +5,8 @@
 # number in this boot's click colour; before the title, so a long title
 # can't push it out of view), the title, and the app's name dimmed. The previous window is preselected, so $mod+Tab then Enter flips
 # back. Tab or the arrows move down the list, Shift+Tab up; typing filters;
-# Enter or a click switches. ($mod+Tab again can't step through it: sway
+# Enter or a click switches. With no windows it says so instead, and which
+# key opens the launcher. ($mod+Tab again can't step through it: sway
 # takes its own bindings before rofi sees the keys, and a second rofi
 # just exits.)
 #
@@ -96,7 +97,15 @@ if [ "${1:-}" = --rows ]; then
     printf '%s\n' "${texts[@]}"
     exit 0
 fi
-[ ${#ids[@]} -eq 0 ] && exit 1
+# No windows: still open (rofi closes at once on an empty list), with one
+# row that can't be picked saying so. Esc or a click outside closes it.
+if [ ${#ids[@]} -eq 0 ]; then
+    printf '%s\0icon\x1f%s\x1fnonselectable\x1ftrue\n' \
+        'No apps are running   <span alpha="55%">Mod+d opens the launcher</span>' preferences-system-windows-symbolic |
+        rofi -dmenu -i -markup-rows -show-icons -no-custom -theme "$here/../../rofi/switcher.rasi" -p "Windows" \
+            -theme-str 'entry { placeholder: "No windows open"; }' > /dev/null
+    exit 0
+fi
 
 # rofi's per-row icon: text, NUL, "icon", 0x1f, name (bash strings can't
 # hold the NUL, so printf adds it).
